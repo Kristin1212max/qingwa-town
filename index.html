@@ -91,6 +91,7 @@
   .cell.move-src { outline: 2px solid var(--blue); outline-offset: -2px; }
   .cell.demolish-hl { outline: 2px solid var(--red); outline-offset: -2px; }
   #rename-input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--gold); background: var(--panel-light); color: var(--text); font-size: 14px; margin-bottom: 12px; outline: none; }
+  #hidden-row { display: none; justify-content: space-between; align-items: center; margin-top: 4px; gap: 4px; }
 </style>
 </head>
 <body>
@@ -114,6 +115,12 @@
       <div class="res">🌾<span id="r-grain">0</span><span class="delta" id="d-grain"></span></div>
       <div class="res">👥<span id="r-pop">0</span><span class="delta" id="d-pop"></span></div>
       <div class="res">❤️<span id="r-sat">0</span></div>
+    </div>
+    <div id="hidden-row">
+      <div class="res">👑 声望 <span id="r-prestige">0</span></div>
+      <div class="res">🕵️ 猜忌 <span id="r-suspicion">0</span></div>
+      <div class="res">⚔️ 兵力 <span id="r-troops">0</span></div>
+      <button class="tool" id="btn-coup" style="display:none">👑 举事</button>
     </div>
   </div>
 
@@ -166,8 +173,8 @@
 <!-- 改名弹窗 -->
 <div class="overlay" id="rename-overlay">
   <div class="modal">
-    <h2>✏️ 为你的镇取名</h2>
-    <p>最多 6 个字。（小提醒：上架 TapTap 的商店标题发布后改不了，游戏里的镇名倒是随便改。）</p>
+    <h2 id="rename-title">✏️ 为你的镇取名</h2>
+    <p id="rename-desc">最多 6 个字。（小提醒：上架 TapTap 的商店标题发布后改不了，游戏里的镇名倒是随便改。）</p>
     <input id="rename-input" maxlength="6" placeholder="青瓦镇">
     <button class="mbtn" id="rename-ok">确定</button>
     <button class="mbtn" id="rename-cancel">取消</button>
@@ -239,6 +246,7 @@ const BUILDINGS = {
   watchtower:{name:'更楼',  emoji:'🚨', cost:120, unlock:2, desc:'震慑宵小（治安事件减少），邻近民居安心' },
   cloth:    { name:'布庄',  emoji:'🧵', cost:250, unlock:2, desc:'+30两/月' },
   stage:    { name:'戏台',  emoji:'🎭', cost:350, unlock:3, desc:'+8满意度基线，节庆收益+50%' },
+  barracks: { name:'兵营',  emoji:'⚔️', cost:600, hidden:true, unique:true, desc:'每月+3兵力。怀擎天之志者，方见此楼。' },
 };
 
 const LEVELS = [
@@ -337,15 +345,15 @@ const EVENTS = [
   // 节庆类
   { cat:'节庆', w:2, title:'庙会将至', desc:'三月初三庙会，四方商贾云集，正是增收好时机。',
     choices:[
-      { label:'加办社戏（50两）', cost:{silver:50}, effect:{festival:true, sat:10}, desc:'庙会x3，满意度+10' },
-      { label:'看广告免单加办', ad:true, effect:{festival:true, sat:10}, desc:'庙会x3，满意度+10，不花钱' },
+      { label:'加办社戏（50两）', cost:{silver:50}, effect:{festival:true, sat:10, prestige:2}, desc:'庙会x3，满意度+10，声望+2' },
+      { label:'看广告免单加办', ad:true, effect:{festival:true, sat:10, prestige:2}, desc:'庙会x3，满意度+10，声望+2，不花钱' },
       { label:'照常举办', effect:{festival:true}, desc:'本月集市收益 x2' },
     ]},
   { cat:'节庆', w:2, title:'科举捷报', desc:'镇上学子高中举人，报喜队伍敲锣打鼓进镇！',
     req:'academy',
     choices:[
-      { label:'设宴庆贺（30两）', cost:{silver:30}, effect:{sat:15}, desc:'满意度 +15' },
-      { label:'低调处理', effect:{sat:5}, desc:'满意度 +5' },
+      { label:'设宴庆贺（30两）', cost:{silver:30}, effect:{sat:15, prestige:5}, desc:'满意度 +15，声望 +5' },
+      { label:'低调处理', effect:{sat:5, prestige:2}, desc:'满意度 +5，声望 +2' },
     ]},
   { cat:'节庆', w:2, title:'皇商到访', desc:'皇商欲高价收购粮食，机会难得。',
     choices:[
@@ -426,6 +434,11 @@ function newState() {
     cells, silver:150, grain:60, pop:8, sat:60,
     year:1, month:1, level:0, gameOver:false,
     townName:'青瓦镇',
+    // 隐藏线路：从镇长到龙椅
+    prestige:0,   // 声望 👑
+    suspicion:0,  // 朝廷猜忌 🕵️
+    troops:0,     // 兵力 ⚔️
+    routeHintSeen:false, questioned:false,
     lastSave: Date.now(),
   };
 }
@@ -493,6 +506,66 @@ function monthlyTick() {
   // 满意度自然回归（民生设施影响基线 + 协同效益）
   const baseSat = 50 + count('well')*5 + count('teahouse')*10 + count('academy')*15 + count('stage')*8;
   S.sat = Math.max(0, Math.min(100, S.sat + Math.sign(baseSat - S.sat) * 2 + syn.sat));
+
+  /* ---------- 隐藏线路：龙椅之路 ---------- */
+  if (!S.emperor) {
+    S.prestige = Math.min(100, (S.prestige||0) + (count('academy')>0 || count('temple')>0 ? 1 : 0));
+    const hasBarracks = count('barracks') > 0;
+    S.suspicion = Math.min(100, (S.suspicion||0) + (hasBarracks ? 3 : ((S.prestige||0) >= 20 ? 1 : 0)));
+    if (hasBarracks) S.troops = Math.min(99, (S.troops||0) + 3);
+
+    // 剧情钩子：声望渐起
+    if ((S.prestige||0) >= 30 && !S.hint30) {
+      S.hint30 = true;
+      toast('茶馆里渐渐有人议论："咱们这位大人，政声可是传到京城了……"', 'good');
+    }
+    if ((S.prestige||0) >= 50 && S.level >= 3 && S.sat >= 70 && !S.routeHintSeen) {
+      S.routeHintSeen = true;
+      showInfo('🕯️ 神秘来客', `一个月黑风高之夜，一位蒙面客到访衙门，留下一句话：<br><br>"大人政声日隆，民心可依。若怀大志，<b>广积粮、缓称兵</b>——修一座兵营，练一支只听您号令的兵。"<br><br>（隐藏线路已开启：建造栏出现【兵营】。声望、民心、兵力俱全之日，便是抉择之时。但请小心——朝廷的探子无处不在。）`, [
+        { label:'不动声色，将其送走', fn: () => { closeInfo(); } },
+      ]);
+    }
+    // 岁贡：每年6月朝廷催缴
+    if (S.month === 6 && S.level >= 2 && !S.tributeAsked) {
+      S.tributeAsked = true;
+      const needS = 200, needG = 100;
+      const canPay = S.silver >= needS && S.grain >= needG;
+      showInfo('📜 朝廷岁贡', `户部行文：着${S.townName||'青瓦镇'}于本年度缴纳岁贡 <b>银${needS}两、粮${needG}</b>。<br><br>（按期缴纳可消解朝廷猜忌；拒缴虽得民间喝彩，却会招来猜忌。）`, [
+        { label:`如数缴纳（银${needS} 粮${needG}）`, fn: () => {
+          if (!canPay) { S.suspicion = Math.min(100,(S.suspicion||0)+10); toast('库中不足，只能先欠着……猜忌 +10', 'bad'); }
+          else { S.silver -= needS; S.grain -= needG; S.suspicion = Math.max(0,(S.suspicion||0)-30); toast('岁贡已缴，朝廷稍安（猜忌 -30）', 'good'); }
+          closeInfo(); updateUI(null); save();
+        } },
+        { label:'拒缴！民间自会称颂', fn: () => {
+          S.prestige = Math.min(100,(S.prestige||0)+5);
+          S.suspicion = Math.min(100,(S.suspicion||0)+35);
+          toast('民间称颂（声望+5），但京中已有议论（猜忌+35）', 'bad');
+          closeInfo(); updateUI(null); save();
+        } },
+      ]);
+    }
+    if (S.month !== 6) S.tributeAsked = false;
+    // 朝廷问罪：猜忌爆表
+    if ((S.suspicion||0) >= 80 && !S.questioned && count('barracks') === 0) {
+      S.questioned = true;
+      showInfo('🚨 朝廷问罪', `御史参奏${S.townName||'青瓦镇'}"政出私门、颇有异志"。朝廷派员前来质问！`, [
+        { label:'重金疏通（300两）', fn: () => {
+          if (S.silver >= 300) { S.silver -= 300; S.suspicion = Math.max(0,(S.suspicion||0)-60); toast('打点完毕，风波暂息（猜忌 -60）', 'good'); }
+          else { S.sat -= 15; S.suspicion = Math.max(0,(S.suspicion||0)-20); toast('银子不够，只减了些猜忌，民心受损', 'bad'); }
+          closeInfo(); updateUI(null); save();
+        } },
+        { label:'看广告请出京城故旧说情', ad:true, fn: () => {
+          AdBridge.showRewarded(() => { S.suspicion = Math.max(0,(S.suspicion||0)-60); toast('故旧出面，风波暂息（猜忌 -60）', 'good'); closeInfo(); updateUI(null); save(); });
+        } },
+        { label:'立誓效忠，自请入京为质', fn: () => {
+          S.sat -= 10; S.prestige = Math.max(0,(S.prestige||0)-10);
+          S.suspicion = Math.max(0,(S.suspicion||0)-40);
+          toast('暂时保住乌纱，但民间颇有微词', 'bad');
+          closeInfo(); updateUI(null); save();
+        } },
+      ]);
+    } else if ((S.suspicion||0) < 50) S.questioned = false;
+  }
   if (S.sat < 20) toast('民心动荡！再这样下去要出事了……', 'bad');
 
   // 时间推进
@@ -519,7 +592,8 @@ function checkLevel() {
   for (let i = LEVELS.length-1; i > S.level; i--) {
     if (S.pop >= LEVELS[i].pop) {
       S.level = i;
-      showInfo('🎉 城镇升级！', `${tn}已发展为【${LEVELS[i].name}】！新的建筑已解锁，前往建造栏查看。`, [
+      S.prestige = Math.min(100, (S.prestige||0) + 5);
+      showInfo('🎉 城镇升级！', `${tn}已发展为【${LEVELS[i].name}】！新的建筑已解锁，前往建造栏查看。（声望 +5）`, [
         { label:'太好了！继续经营', fn: closeInfo }
       ]);
       toast(`城镇升级为 ${LEVELS[i].name}！`, 'good');
@@ -597,6 +671,8 @@ function applyChoice(ev, ch, doubled) {
   if (ch.effect.grain) S.grain = Math.max(0, S.grain + ch.effect.grain * m);
   if (ch.effect.pop) S.pop = Math.max(0, S.pop + ch.effect.pop);
   if (ch.effect.sat) S.sat = Math.max(0, Math.min(100, S.sat + ch.effect.sat * m));
+  if (ch.effect.prestige) S.prestige = Math.max(0, Math.min(100, (S.prestige||0) + ch.effect.prestige * m));
+  if (ch.effect.suspicion) S.suspicion = Math.max(0, Math.min(100, (S.suspicion||0) + ch.effect.suspicion * m));
   if (ch.effect.festival) {
     festivalMonths = 1;
     document.getElementById('festival-banner').style.display = 'block';
@@ -695,10 +771,15 @@ function renderGrid() {
   });
 }
 
+function barracksAvailable() {
+  return S.level >= 3 && (S.prestige||0) >= 50 && S.sat >= 70;
+}
+
 function renderBuildBar() {
   const list = document.getElementById('build-list');
   list.innerHTML = '';
   Object.entries(BUILDINGS).forEach(([key, def]) => {
+    if (def.hidden && !barracksAvailable() && count('barracks') === 0) return; // 隐藏建筑
     const card = document.createElement('div');
     const locked = def.unlock > S.level;
     card.className = 'bcard' + (locked ? ' locked' : '') + (selectedBuild === key ? ' sel' : '');
@@ -735,7 +816,16 @@ function updateUI(deltas) {
   }
   document.getElementById('date-text').textContent = `第 ${S.year} 年 · ${S.month} 月`;
   document.getElementById('town-level').textContent = LEVELS[S.level].name;
-  document.getElementById('town-name').textContent = S.townName || '青瓦镇';
+  document.getElementById('town-name').textContent =
+    (S.emperor ? '🐉 ' : '') + (S.townName || '青瓦镇') + (S.dynasty ? '·' + S.dynasty : '');
+  // 隐藏线路状态行
+  const showRoute = (S.prestige||0) > 0 || (S.suspicion||0) > 0 || (S.troops||0) > 0 || count('barracks') > 0;
+  document.getElementById('hidden-row').style.display = showRoute ? 'flex' : 'none';
+  document.getElementById('r-prestige').textContent = S.prestige||0;
+  document.getElementById('r-suspicion').textContent = S.suspicion||0;
+  document.getElementById('r-troops').textContent = S.troops||0;
+  document.getElementById('btn-coup').style.display =
+    (count('barracks') > 0 && (S.troops||0) >= 30 && !S.emperor) ? '' : 'none';
   renderGrid(); renderBuildBar();
 }
 
@@ -801,18 +891,34 @@ function setMode(m) {
 document.getElementById('tool-move').onclick = () => setMode('move');
 document.getElementById('tool-demolish').onclick = () => setMode('demolish');
 document.getElementById('tool-rename').onclick = () => {
+  renamingFor = 'town';
   const ov = document.getElementById('rename-overlay');
+  document.getElementById('rename-title').textContent = '✏️ 为你的镇取名';
+  document.getElementById('rename-desc').textContent = '最多 6 个字。（小提醒：上架 TapTap 的商店标题发布后改不了，游戏里的镇名倒是随便改。）';
   document.getElementById('rename-input').value = S.townName || '青瓦镇';
   ov.classList.add('show');
   paused = true;
 };
+let renamingFor = 'town';
 document.getElementById('rename-cancel').onclick = () => {
   document.getElementById('rename-overlay').classList.remove('show');
   paused = false; lastTick = Date.now();
 };
 document.getElementById('rename-ok').onclick = () => {
   const v = document.getElementById('rename-input').value.trim().slice(0, 6);
-  if (v) {
+  if (renamingFor === 'dynasty') {
+    if (v) {
+      S.dynasty = v;
+      showInfo('🐉 新朝肇始', `国号<b style="color:var(--gold)">【${v}】</b>，史官落笔：<br><br>"${v}太祖，起于青瓦之间。宽刑省赋，与民休息，天下遂安。"<br><br>——你从一镇之长，走到了龙椅之上。游戏通关！此后可继续经营，看${S.townName||'青瓦镇'}在新朝治下如何继续繁荣。`, [
+        { label:'君临天下', fn: () => { closeInfo(); updateUI(null); } },
+      ]);
+      toast(`新朝立国：${v}！`, 'good');
+      updateUI(null); save();
+    } else {
+      S.emperor = true; // 输入为空也保底称帝
+      updateUI(null); save();
+    }
+  } else if (v) {
     S.townName = v;
     updateUI(null); save();
     toast(`镇名改为「${v}」`, 'good');
@@ -820,6 +926,59 @@ document.getElementById('rename-ok').onclick = () => {
   document.getElementById('rename-overlay').classList.remove('show');
   paused = false; lastTick = Date.now();
 };
+
+/* ---------- 隐藏线路：举事 ---------- */
+function coupChance(bonus) {
+  return Math.max(5, Math.min(95, Math.round((S.troops||0)*1.2 + (S.prestige||0)*0.4 + (S.sat-60)*0.3 + (bonus?15:0))));
+}
+function openCoup() {
+  const needS = 500, needG = 100;
+  showInfo('👑 惊险一跃', `兵甲已足，粮草已备。<br><br>举事需 <b>银${needS}两、粮${needG}</b>。以眼下的兵力、声望与民心估算，成功率约 <b style="color:var(--gold)">${coupChance(false)}%</b>。<br><br>成，则改朝换代、登基称帝；败，则兵营被查抄、民心尽失——退无可退。`, [
+    { label:'孤注一掷，举事！', fn: () => {
+      if (S.silver < needS || S.grain < needG) { toast('银两或粮草不足！', 'bad'); return; }
+      doCoup(false);
+    } },
+    { label:'📺 看广告，先联络旧部（+15%）', ad:true, fn: () => {
+      AdBridge.showRewarded(() => {
+        showInfo('👑 决战前夜', `旧部已联络妥当。<br><br>举事需 <b>银${needS}两、粮${needG}</b>。当前成功率约 <b style="color:var(--gold)">${coupChance(true)}%</b>。`, [
+          { label:'大势已至，举事！', fn: () => {
+            if (S.silver < needS || S.grain < needG) { toast('银两或粮草不足！', 'bad'); return; }
+            doCoup(true);
+          } },
+          { label:'再等一等', fn: closeInfo },
+        ]);
+      });
+    } },
+    { label:'时机未到，再等等', fn: closeInfo },
+  ]);
+}
+function doCoup(bonus) {
+  S.silver -= 500; S.grain -= 100;
+  const roll = Math.random() * 100;
+  const chance = coupChance(bonus);
+  closeInfo();
+  if (roll < chance) {
+    S.emperor = true;
+    S.prestige = 100; S.suspicion = 0;
+    S.sat = Math.min(100, S.sat + 10);
+    renamingFor = 'dynasty';
+    document.getElementById('rename-title').textContent = '🐉 国不可无名';
+    document.getElementById('rename-desc').textContent = '黄袍加身，万民俯首。为你开创的新王朝定下国号（最多 6 字）。';
+    document.getElementById('rename-input').value = '大顺';
+    document.getElementById('rename-overlay').classList.add('show');
+    paused = true;
+  } else {
+    for (let i=0;i<S.cells.length;i++) if (S.cells[i]==='barracks') S.cells[i]=null;
+    S.troops = 0; S.suspicion = 40;
+    S.sat = Math.max(0, S.sat - 40);
+    S.pop = Math.max(0, Math.floor(S.pop * 0.85));
+    showInfo('💥 事败', `事泄，兵败。兵营被查抄，党羽四散。<br><br>朝堂念你旧日政绩，只夺了兵权、贬了俸禄——${S.townName||'青瓦镇'}的百姓却在夜里关紧了门。<br><br>（满意度 -40，人口 -15%，兵营被拆除。若仍怀此志，一切须从头再来。）`, [
+      { label:'舔舐伤口，重新经营', fn: closeInfo },
+    ]);
+  }
+  updateUI(null); save();
+}
+document.getElementById('btn-coup').onclick = openCoup;
 
 /* ---------- 速度控制 ---------- */
 document.querySelectorAll('.spd[data-s]').forEach(b => {
