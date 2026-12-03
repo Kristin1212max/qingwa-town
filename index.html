@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>青瓦镇 - 镇长模拟经营</title>
+<style>
+  :root {
+    --bg: #2b2b3a;
+    --panel: #3a3a4d;
+    --panel-light: #4a4a60;
+    --gold: #f0c040;
+    --green: #6cbf5a;
+    --red: #e06050;
+    --blue: #5aa0d0;
+    --text: #f0ead8;
+  }
+  * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { height: 100%; overflow: hidden; background: var(--bg); font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--text); touch-action: manipulation; }
+  #app { display: flex; flex-direction: column; height: 100%; max-width: 520px; margin: 0 auto; }
+
+  /* ===== 顶栏 ===== */
+  #topbar { background: var(--panel); padding: 8px 10px 6px; box-shadow: 0 2px 6px rgba(0,0,0,.4); z-index: 5; }
+  #title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  #town-name { font-weight: bold; font-size: 16px; letter-spacing: 1px; }
+  #town-level { font-size: 11px; background: var(--gold); color: #333; padding: 2px 8px; border-radius: 10px; font-weight: bold; }
+  #date-row { font-size: 11px; opacity: .8; display: flex; justify-content: space-between; align-items: center; }
+  #speed-ctrl { display: flex; gap: 4px; }
+  .spd { background: var(--panel-light); border: none; color: var(--text); padding: 2px 8px; border-radius: 4px; font-size: 11px; cursor: pointer; }
+  .spd.on { background: var(--gold); color: #333; font-weight: bold; }
+  #res-row { display: flex; justify-content: space-between; margin-top: 6px; }
+  .res { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: bold; background: var(--panel-light); padding: 3px 7px; border-radius: 6px; }
+  .res .delta { font-size: 10px; font-weight: normal; opacity: .8; margin-left: 2px; }
+
+  /* ===== 地图 ===== */
+  #map-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 6px; overflow: hidden; position: relative; }
+  #grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; width: 100%; max-height: 100%; aspect-ratio: 7/9; }
+  .cell { background: #4e6b3a; border-radius: 3px; position: relative; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
+  .cell:nth-child(2n) { background: #55733f; }
+  .cell.empty-hl { outline: 2px dashed rgba(240,192,64,.7); outline-offset: -2px; }
+  .cell img { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: contain; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0,0,0,.3)); }
+  .cell .lvl-tag { position: absolute; bottom: 2px; right: 3px; font-size: 8px; background: rgba(0,0,0,.5); padding: 0 3px; border-radius: 3px; color: #ffe; }
+  #map-tip { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75); padding: 5px 14px; border-radius: 14px; font-size: 12px; white-space: nowrap; display: none; z-index: 4; }
+
+  /* ===== 底部建造栏 ===== */
+  #buildbar { background: var(--panel); padding: 8px 6px 10px; box-shadow: 0 -2px 6px rgba(0,0,0,.4); }
+  #buildbar h3 { font-size: 12px; margin: 0 0 6px 6px; opacity: .8; font-weight: normal; }
+  #build-list { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  .bcard { flex: 0 0 76px; background: var(--panel-light); border-radius: 8px; padding: 6px 4px; text-align: center; cursor: pointer; border: 2px solid transparent; user-select: none; }
+  .bcard.sel { border-color: var(--gold); background: #5a5a30; }
+  .bcard.locked { opacity: .38; }
+  .bcard img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
+  .bcard .bname { font-size: 11px; font-weight: bold; margin-top: 2px; }
+  .bcard .bcost { font-size: 10px; color: var(--gold); }
+  .bcard .block { font-size: 9px; color: #aaa; }
+
+  /* ===== 弹窗 ===== */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; z-index: 20; padding: 20px; }
+  .overlay.show { display: flex; }
+  .modal { background: var(--panel); border: 2px solid var(--gold); border-radius: 12px; max-width: 380px; width: 100%; padding: 18px; max-height: 80vh; overflow-y: auto; }
+  .modal h2 { font-size: 16px; margin-bottom: 10px; color: var(--gold); }
+  .modal p { font-size: 13px; line-height: 1.7; margin-bottom: 14px; }
+  .mbtn { display: block; width: 100%; background: var(--panel-light); border: none; color: var(--text); padding: 11px; border-radius: 8px; font-size: 13px; margin-bottom: 8px; cursor: pointer; text-align: left; line-height: 1.4; }
+  .mbtn:active { background: var(--gold); color: #333; }
+  .mbtn.ad { background: #6a4a2a; border: 1px solid var(--gold); }
+  .mbtn small { display: block; opacity: .75; font-size: 11px; margin-top: 2px; }
+  .mbtn:disabled { opacity: .4; }
+
+  /* 模拟广告 */
+  #ad-overlay { position: fixed; inset: 0; background: #111; z-index: 50; display: none; flex-direction: column; align-items: center; justify-content: center; color: #fff; }
+  #ad-overlay.show { display: flex; }
+  #ad-box { text-align: center; }
+  #ad-box .ad-tag { font-size: 11px; color: #999; margin-bottom: 12px; }
+  #ad-box h2 { font-size: 20px; margin-bottom: 8px; }
+  #ad-box p { font-size: 13px; color: #aaa; margin-bottom: 20px; }
+  #ad-count { font-size: 40px; font-weight: bold; color: var(--gold); margin-bottom: 16px; }
+  #ad-close { background: var(--gold); color: #333; border: none; padding: 10px 36px; border-radius: 8px; font-size: 14px; font-weight: bold; cursor: pointer; }
+
+  /* toast */
+  #toast { position: fixed; top: 90px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.85); padding: 8px 18px; border-radius: 18px; font-size: 13px; z-index: 30; display: none; max-width: 86%; text-align: center; }
+  #toast.good { border: 1px solid var(--green); }
+  #toast.bad { border: 1px solid var(--red); }
+
+  .festival-banner { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg,#c03028,#e06040); padding: 6px 16px; border-radius: 16px; font-size: 12px; font-weight: bold; display: none; z-index: 4; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+</style>
+</head>
+<body>
+<div id="app">
+  <div id="topbar">
+    <div id="title-row">
+      <span id="town-name">青瓦镇</span>
+      <span id="town-level">村落</span>
+    </div>
+    <div id="date-row">
+      <span id="date-text">第 1 年 · 1 月</span>
+      <div id="speed-ctrl">
+        <button class="spd on" data-s="1">1x</button>
+        <button class="spd" data-s="2">2x</button>
+        <button class="spd" data-s="4">4x</button>
+        <button class="spd" id="btn-pause">⏸</button>
+      </div>
+    </div>
+    <div id="res-row">
+      <div class="res">💰<span id="r-silver">0</span><span class="delta" id="d-silver"></span></div>
+      <div class="res">🌾<span id="r-grain">0</span><span class="delta" id="d-grain"></span></div>
+      <div class="res">👥<span id="r-pop">0</span><span class="delta" id="d-pop"></span></div>
+      <div class="res">❤️<span id="r-sat">0</span></div>
+    </div>
+  </div>
+
+  <div id="map-wrap">
+    <div id="grid"></div>
+    <div id="map-tip"></div>
+    <div class="festival-banner" id="festival-banner">🎏 庙会进行中：集市收益 x2</div>
+  </div>
+
+  <div id="buildbar">
+    <h3>⬇ 选择建筑，点击空地建造</h3>
+    <div id="build-list"></div>
+  </div>
+</div>
+
+<!-- 事件弹窗 -->
+<div class="overlay" id="event-overlay">
+  <div class="modal">
+    <h2 id="ev-title"></h2>
+    <p id="ev-desc"></p>
+    <div id="ev-buttons"></div>
+  </div>
+</div>
+
+<!-- 结算/通知弹窗 -->
+<div class="overlay" id="info-overlay">
+  <div class="modal">
+    <h2 id="info-title"></h2>
+    <p id="info-desc"></p>
+    <div id="info-buttons"></div>
+  </div>
+</div>
+
+<!-- 模拟广告层 -->
+<div id="ad-overlay">
+  <div id="ad-box">
+    <div class="ad-tag">模拟广告 · H5 预览环境</div>
+    <h2>广告位招租 📺</h2>
+    <p>APK 版此处为穿山甲/优量汇激励视频</p>
+    <div id="ad-count">5</div>
+    <button id="ad-close" disabled>请稍候...</button>
+  </div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+"use strict";
+/* =========================================================
+ * 青瓦镇 v0.1 —— 像素风中国式城镇模拟（单机 IAA）
+ * 架构说明：
+ *  - AdBridge: 广告抽象层。H5 用模拟广告；APK 打包时替换为
+ *    JSBridge 调用穿山甲/优量汇激励视频，业务代码零改动。
+ *  - Save: localStorage 存档；预留 CloudBase 云存档接口。
+ * ========================================================= */
+
+/* ---------- 广告桥（打包 APK 时接原生 SDK） ---------- */
+const AdBridge = {
+  available() {
+    // APK 环境检测示例：return !!(window.QingWaNative && window.QingWaNative.showRewardedAd)
+    return true; // H5 环境用模拟广告
+  },
+  showRewarded(onReward, onClose) {
+    const ov = document.getElementById('ad-overlay');
+    const cnt = document.getElementById('ad-count');
+    const btn = document.getElementById('ad-close');
+    ov.classList.add('show');
+    let t = 5;
+    cnt.textContent = t;
+    btn.disabled = true; btn.textContent = '请稍候...';
+    const timer = setInterval(() => {
+      t--;
+      if (t <= 0) {
+        clearInterval(timer);
+        cnt.textContent = '✓';
+        btn.disabled = false; btn.textContent = '关闭并领取奖励';
+        btn.onclick = () => {
+          ov.classList.remove('show');
+          onReward && onReward();
+        };
+      } else {
+        cnt.textContent = t;
+      }
+    }, 1000);
+    // APK 环境（伪代码）：
+    // window.QingWaNative.showRewardedAd({ onReward, onClose });
+  }
+};
+
+/* ---------- 建筑定义 ---------- */
+const BUILDINGS = {
+  house:   { name:'民居',  img:'assets/house.png',   emoji:'🏠', cost:50,  unlock:0, desc:'+4人口上限，人口自然迁入' },
+  farm:    { name:'农田',  img:'assets/farm.png',    emoji:'🌾', cost:40,  unlock:0, desc:'每月 +8 粮食' },
+  market:  { name:'集市',  img:'assets/market.png',  emoji:'🏪', cost:80,  unlock:0, desc:'每月 +12 两，邻近民居有加成' },
+  well:    { name:'水井',  img:'assets/well.png',    emoji:'⛲', cost:30,  unlock:0, desc:'+5 满意度，防火减损' },
+  yamen:   { name:'衙门',  img:'assets/yamen.png',   emoji:'🏛️', cost:120, unlock:0, unique:true, desc:'建造前提，事件处理力+' },
+  granary: { name:'粮仓',  img:'assets/granary.png', emoji:'🏗️', cost:100, unlock:1, desc:'粮食上限+60，抗灾减损' },
+  teahouse:{ name:'茶馆',  emoji:'🍵', cost:150, unlock:1, desc:'+10 满意度，+4两/月' },
+  workshop:{ name:'工坊',  emoji:'⚒️', cost:200, unlock:1, desc:'+25两/月，需2人口' },
+  clinic:  { name:'义庄',  emoji:'🏥', cost:180, unlock:2, desc:'疫病灾害减半' },
+  academy: { name:'书院',  emoji:'📚', cost:300, unlock:2, desc:'+15满意度，科举机遇' },
+  temple:  { name:'城隍庙',emoji:'⛩️', cost:400, unlock:3, desc:'节庆收益翻倍' },
+  dock:    { name:'码头',  emoji:'⛵', cost:500, unlock:3, desc:'+50两/月' },
+};
+
+const LEVELS = [
+  { name:'村落', pop:0 },
+  { name:'集镇', pop:15 },
+  { name:'县城', pop:40 },
+  { name:'府城', pop:80 },
+];
+
+/* ---------- 事件池 ---------- */
+const EVENTS = [
+  // 民生类
+  { cat:'民生', w:5, title:'集市纠纷', desc:'两个商贩为争摊位吵得面红耳赤，围观群众越聚越多，眼看就要动手。',
+    choices:[
+      { label:'出面调解，各打五十大板', effect:{sat:6, silver:0}, desc:'满意度 +6' },
+      { label:'收钱判给出价高的一方', effect:{sat:-8, silver:20}, desc:'银两 +20，满意度 -8', adDouble:true },
+    ]},
+  { cat:'民生', w:4, title:'游客投诉', desc:'有外地客商抱怨镇上道路坑坑洼洼："这哪是路，是田！"',
+    choices:[
+      { label:'花 30 两修路', cost:{silver:30}, effect:{sat:8}, desc:'满意度 +8' },
+      { label:'置之不理', effect:{sat:-10}, desc:'满意度 -10' },
+    ]},
+  { cat:'民生', w:4, title:'邻里水井之争', desc:'东西两巷居民为水井使用权闹上了衙门。',
+    choices:[
+      { label:'官府出资再打一口井', cost:{silver:40}, effect:{sat:7}, desc:'满意度 +7' },
+      { label:'排队使用，先到先得', effect:{sat:-4}, desc:'满意度 -4' },
+    ]},
+  // 灾害类
+  { cat:'灾害', w:3, title:'火灾警情', desc:'城东一处堆柴垛走水，火势正在蔓延！',
+    choices:[
+      { label:'全力扑救（耗粮20）', cost:{grain:20}, effect:{}, desc:'损失轻微' },
+      { label:'看广告调用镇火队', ad:true, effect:{}, desc:'免费处理，零损失' },
+      { label:'任其燃烧', effect:{sat:-15, silver:-40}, desc:'满意度 -15，银两 -40' },
+    ]},
+  { cat:'灾害', w:3, title:'旱灾预警', desc:'入月以来滴雨未下，田地龟裂，禾苗枯黄。',
+    choices:[
+      { label:'开仓引水灌溉', cost:{silver:50}, effect:{}, desc:'农田保住' },
+      { label:'听天由命', effect:{grain:-30, sat:-10}, desc:'粮食 -30，满意度 -10' },
+    ]},
+  { cat:'灾害', w:2, title:'疫病流行', desc:'几个村出现发热病人，郎中忙不过来。',
+    choices:[
+      { label:'延医购药（80两）', cost:{silver:80}, effect:{}, desc:'疫情平息' },
+      { label:'封锁道路硬扛', effect:{pop:-5, sat:-12}, desc:'人口 -5，满意度 -12' },
+    ]},
+  // 节庆类
+  { cat:'节庆', w:2, title:'庙会将至', desc:'三月初三庙会，四方商贾云集，正是增收好时机。',
+    choices:[
+      { label:'加办社戏（50两）', cost:{silver:50}, effect:{festival:true, sat:10}, desc:'庙会x3，满意度+10' },
+      { label:'看广告免单加办', ad:true, effect:{festival:true, sat:10}, desc:'庙会x3，满意度+10，不花钱' },
+      { label:'照常举办', effect:{festival:true}, desc:'本月集市收益 x2' },
+    ]},
+  { cat:'节庆', w:2, title:'科举捷报', desc:'镇上学子高中举人，报喜队伍敲锣打鼓进镇！',
+    req:'academy',
+    choices:[
+      { label:'设宴庆贺（30两）', cost:{silver:30}, effect:{sat:15}, desc:'满意度 +15' },
+      { label:'低调处理', effect:{sat:5}, desc:'满意度 +5' },
+    ]},
+  { cat:'节庆', w:2, title:'皇商到访', desc:'皇商欲高价收购粮食，机会难得。',
+    choices:[
+      { label:'出售 40 粮换 120 两', cost:{grain:40}, effect:{silver:120}, desc:'银两 +120', adDouble:true },
+      { label:'囤粮不卖', effect:{}, desc:'观望' },
+    ]},
+];
+
+/* ---------- 游戏状态 ---------- */
+const GRID_W = 7, GRID_H = 9;
+const MONTH_MS = 25000; // 1游戏月 = 25秒
+let S = null;           // state
+let selectedBuild = null;
+let speed = 1, paused = false;
+let lastTick = Date.now();
+let festivalMonths = 0;
+let eventCountdown = 3 + Math.floor(Math.random()*3);
+
+function newState() {
+  const cells = new Array(GRID_W*GRID_H).fill(null);
+  // 初始布局：中心衙门 + 2农田 + 1民居
+  const c = (x,y)=>y*GRID_W+x;
+  cells[c(3,4)] = 'yamen';
+  cells[c(2,4)] = 'farm';
+  cells[c(4,4)] = 'farm';
+  cells[c(3,3)] = 'house';
+  return {
+    cells, silver:150, grain:60, pop:8, sat:60,
+    year:1, month:1, level:0, gameOver:false,
+    lastSave: Date.now(),
+  };
+}
+
+/* ---------- 存档 ---------- */
+const SAVE_KEY = 'qingwa_town_save_v1';
+function save() { S.lastSave = Date.now(); try { localStorage.setItem(SAVE_KEY, JSON.stringify(S)); } catch(e){} }
+function load() {
+  try {
+    const raw = localStorage.getItem(SAVE_KEY);
+    if (!raw) return null;
+    const st = JSON.parse(raw);
+    if (!st || !st.cells) return null;
+    return st;
+  } catch(e){ return null; }
+}
+
+/* ---------- 经济结算（每月） ---------- */
+function count(b){ let n=0; for(const c of S.cells) if(c===b) n++; return n; }
+
+function monthlyTick() {
+  if (S.gameOver) return;
+  const d = { silver:0, grain:0, pop:0 };
+  const houses = count('house');
+  const farms = count('farm');
+  const markets = count('market');
+  const workshops = count('workshop');
+  const hasGranary = count('granary') > 0;
+
+  // 粮食产出与消耗
+  d.grain += farms * 8;
+  d.grain -= Math.ceil(S.pop * 0.5);
+  // 银两收入
+  let marketIncome = 0;
+  for (let i=0;i<S.cells.length;i++) {
+    if (S.cells[i] !== 'market') continue;
+    let inc = 12;
+    const x = i % GRID_W, y = (i/GRID_W)|0;
+    // 3格范围内民居加成
+    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++){
+      const nx=x+dx, ny=y+dy;
+      if (nx<0||ny<0||nx>=GRID_W||ny>=GRID_H) continue;
+      if (S.cells[ny*GRID_W+nx]==='house') inc += 2;
+    }
+    marketIncome += inc;
+  }
+  if (festivalMonths > 0) {
+    marketIncome *= (count('temple')>0 ? 3 : 2);
+  }
+  d.silver += marketIncome + workshops*25 + count('teahouse')*4 + count('dock')*50 + Math.floor(S.pop*0.2);
+
+  // 人口迁移：粮足且满意则迁入
+  const capacity = houses*4 + 2;
+  if (d.grain >= 0 && S.sat >= 50 && S.pop < capacity) d.pop = Math.min(2, capacity - S.pop);
+  if (S.sat < 30) d.pop = -1;
+
+  // 应用
+  S.silver += d.silver;
+  S.grain = Math.min(S.grain + d.grain, hasGranary ? 120 : 60);
+  S.pop = Math.max(0, Math.min(S.pop + d.pop, capacity));
+
+  // 断粮饥荒
+  if (S.grain <= 0 && S.pop > 0) {
+    S.grain = 0;
+    S.pop = Math.max(0, S.pop - 3);
+    S.sat -= 12;
+    toast('饥荒！粮食见底，居民逃离（人口-3，满意度-12）', 'bad');
+  }
+
+  // 满意度自然回归（民生设施影响基线）
+  const baseSat = 50 + count('well')*5 + count('teahouse')*10 + count('academy')*15;
+  S.sat = Math.max(0, Math.min(100, S.sat + Math.sign(baseSat - S.sat) * 2));
+  if (S.sat < 20) toast('民心动荡！再这样下去要出事了……', 'bad');
+
+  // 时间推进
+  S.month++;
+  if (S.month > 12) { S.month = 1; S.year++; }
+  if (festivalMonths > 0) { festivalMonths--; if (festivalMonths===0) document.getElementById('festival-banner').style.display='none'; }
+
+  // 城镇升级
+  checkLevel();
+
+  // 事件触发
+  eventCountdown--;
+  if (eventCountdown <= 0 && !S.gameOver) {
+    eventCountdown = 3 + Math.floor(Math.random()*3);
+    triggerEvent();
+  }
+
+  updateUI(d);
+  save();
+}
+
+function checkLevel() {
+  for (let i = LEVELS.length-1; i > S.level; i--) {
+    if (S.pop >= LEVELS[i].pop) {
+      S.level = i;
+      showInfo('🎉 城镇升级！', `青瓦镇已发展为【${LEVELS[i].name}】！新的建筑已解锁，前往建造栏查看。`, [
+        { label:'太好了！继续经营', fn: closeInfo }
+      ]);
+      toast(`城镇升级为 ${LEVELS[i].name}！`, 'good');
+      break;
+    }
+  }
+  if (S.level === 3 && S.sat >= 60 && !S.wonFlag) {
+    S.wonFlag = true;
+    showInfo('🏆 府城大治！', `在你的治理下，青瓦镇成为方圆百里最繁华的府城！百姓安居乐业，你的政绩被载入地方志。<br><br>游戏胜利！不过你可以继续经营，冲击更高的记录。`, [
+      { label:'继续经营', fn: closeInfo }
+    ]);
+  }
+}
+
+/* ---------- 事件系统 ---------- */
+function triggerEvent() {
+  const pool = EVENTS.filter(e => !e.req || count(e.req) > 0);
+  const totalW = pool.reduce((s,e)=>s+e.w,0);
+  let r = Math.random() * totalW;
+  let ev = pool[0];
+  for (const e of pool) { r -= e.w; if (r <= 0) { ev = e; break; } }
+
+  const ov = document.getElementById('event-overlay');
+  document.getElementById('ev-title').textContent = `【${ev.cat}】${ev.title}`;
+  document.getElementById('ev-desc').textContent = ev.desc;
+  const box = document.getElementById('ev-buttons');
+  box.innerHTML = '';
+
+  ev.choices.forEach(ch => {
+    const b = document.createElement('button');
+    b.className = 'mbtn' + (ch.ad ? ' ad' : '');
+    let txt = ch.label;
+    if (ch.cost) {
+      const parts = [];
+      if (ch.cost.silver) parts.push(`银两${-ch.cost.silver}`);
+      if (ch.cost.grain) parts.push(`粮食${-ch.cost.grain}`);
+      txt += `（${parts.join('，')}）`;
+    }
+    txt += `<small>${ch.desc}</small>`;
+    b.innerHTML = txt;
+    if (ch.ad) {
+      b.onclick = () => AdBridge.showRewarded(() => applyChoice(ev, ch));
+    } else if (ch.adDouble) {
+      b.onclick = () => applyChoice(ev, ch, false);
+      // 追加双倍按钮
+      const b2 = document.createElement('button');
+      b2.className = 'mbtn ad';
+      b2.innerHTML = `📺 看广告，奖励翻倍<small>${ch.desc}（x2）</small>`;
+      b2.onclick = () => AdBridge.showRewarded(() => applyChoice(ev, ch, true));
+      box.appendChild(b);
+      box.appendChild(b2);
+      return;
+    } else {
+      b.onclick = () => {
+        if (ch.cost) {
+          if (ch.cost.silver && S.silver < ch.cost.silver) { toast('银两不足！', 'bad'); return; }
+          if (ch.cost.grain && S.grain < ch.cost.grain) { toast('粮食不足！', 'bad'); return; }
+        }
+        applyChoice(ev, ch, false);
+      };
+    }
+    box.appendChild(b);
+  });
+  ov.classList.add('show');
+  paused = true;
+}
+
+function applyChoice(ev, ch, doubled) {
+  if (ch.cost) {
+    if (ch.cost.silver) S.silver -= ch.cost.silver;
+    if (ch.cost.grain) S.grain -= ch.cost.grain;
+  }
+  const m = doubled ? 2 : 1;
+  if (ch.effect.silver) S.silver = Math.max(0, S.silver + ch.effect.silver * m);
+  if (ch.effect.grain) S.grain = Math.max(0, S.grain + ch.effect.grain * m);
+  if (ch.effect.pop) S.pop = Math.max(0, S.pop + ch.effect.pop);
+  if (ch.effect.sat) S.sat = Math.max(0, Math.min(100, S.sat + ch.effect.sat * m));
+  if (ch.effect.festival) {
+    festivalMonths = 1;
+    document.getElementById('festival-banner').style.display = 'block';
+  }
+  document.getElementById('event-overlay').classList.remove('show');
+  paused = false;
+  lastTick = Date.now();
+  updateUI(null);
+  save();
+}
+
+/* ---------- 建造 ---------- */
+function tryBuild(idx) {
+  const def = BUILDINGS[selectedBuild];
+  if (!def) { 
+    // 点击已有建筑：提示信息
+    const b = S.cells[idx];
+    if (b) toast(`${BUILDINGS[b].name}：${BUILDINGS[b].desc}`);
+    return;
+  }
+  if (def.unlock > S.level) { toast(`${LEVELS[def.unlock].name}解锁后才能建造`, 'bad'); return; }
+  if (def.unique && count(selectedBuild) > 0) { toast('该建筑只能建一座', 'bad'); return; }
+  if (S.cells[idx]) { toast('这块地已经有建筑了', 'bad'); return; }
+  if (S.silver < def.cost) { toast('银两不足！', 'bad'); return; }
+  S.silver -= def.cost;
+  S.cells[idx] = selectedBuild;
+  toast(`建造了${def.name}`, 'good');
+  updateUI(null);
+  save();
+}
+
+/* ---------- UI ---------- */
+function renderGrid() {
+  const g = document.getElementById('grid');
+  g.innerHTML = '';
+  S.cells.forEach((b, i) => {
+    const cell = document.createElement('div');
+    cell.className = 'cell' + (selectedBuild && !b ? ' empty-hl' : '');
+    if (b) {
+      if (BUILDINGS[b].img) {
+        const img = document.createElement('img');
+        img.src = BUILDINGS[b].img;
+        img.alt = BUILDINGS[b].name;
+        cell.appendChild(img);
+      } else {
+        const em = document.createElement('span');
+        em.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;';
+        em.textContent = BUILDINGS[b].emoji;
+        cell.appendChild(em);
+      }
+      const tag = document.createElement('span');
+      tag.className = 'lvl-tag';
+      tag.textContent = BUILDINGS[b].name;
+      cell.appendChild(tag);
+    }
+    cell.onclick = () => tryBuild(i);
+    g.appendChild(cell);
+  });
+}
+
+function renderBuildBar() {
+  const list = document.getElementById('build-list');
+  list.innerHTML = '';
+  Object.entries(BUILDINGS).forEach(([key, def]) => {
+    const card = document.createElement('div');
+    const locked = def.unlock > S.level;
+    card.className = 'bcard' + (locked ? ' locked' : '') + (selectedBuild === key ? ' sel' : '');
+    const icon = def.img ? `<img src="${def.img}" alt="${def.name}">` : `<div style="font-size:26px;line-height:40px">${def.emoji}</div>`;
+    card.innerHTML = `${icon}<div class="bname">${def.name}</div>` +
+      (locked ? `<div class="block">🔒 ${LEVELS[def.unlock].name}</div>` : `<div class="bcost">💰${def.cost}</div>`);
+    card.onclick = () => {
+      if (locked) { toast(`${LEVELS[def.unlock].name}解锁后可用`, 'bad'); return; }
+      selectedBuild = selectedBuild === key ? null : key;
+      renderBuildBar(); renderGrid();
+      document.getElementById('map-tip').style.display = selectedBuild ? 'block' : 'none';
+      if (selectedBuild) document.getElementById('map-tip').textContent = `点击空地建造【${def.name}】，再点一次取消`;
+    };
+    list.appendChild(card);
+  });
+}
+
+function updateUI(deltas) {
+  document.getElementById('r-silver').textContent = Math.floor(S.silver);
+  document.getElementById('r-grain').textContent = Math.floor(S.grain);
+  document.getElementById('r-pop').textContent = S.pop;
+  document.getElementById('r-sat').textContent = Math.round(S.sat);
+  if (deltas) {
+    document.getElementById('d-silver').textContent = deltas.silver ? (deltas.silver>0?'+':'')+deltas.silver : '';
+    document.getElementById('d-grain').textContent = deltas.grain ? (deltas.grain>0?'+':'')+deltas.grain : '';
+    document.getElementById('d-pop').textContent = deltas.pop ? (deltas.pop>0?'+':'')+deltas.pop : '';
+  }
+  document.getElementById('date-text').textContent = `第 ${S.year} 年 · ${S.month} 月`;
+  document.getElementById('town-level').textContent = LEVELS[S.level].name;
+  renderGrid(); renderBuildBar();
+}
+
+let toastTimer = null;
+function toast(msg, type) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = type || '';
+  t.style.display = 'block';
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.style.display = 'none', 2600);
+}
+
+function showInfo(title, desc, buttons) {
+  document.getElementById('info-title').innerHTML = title;
+  document.getElementById('info-desc').innerHTML = desc;
+  const box = document.getElementById('info-buttons');
+  box.innerHTML = '';
+  buttons.forEach(b => {
+    const el = document.createElement('button');
+    el.className = 'mbtn';
+    el.textContent = b.label;
+    el.onclick = b.fn;
+    box.appendChild(el);
+  });
+  document.getElementById('info-overlay').classList.add('show');
+  paused = true;
+}
+function closeInfo() {
+  document.getElementById('info-overlay').classList.remove('show');
+  paused = false;
+  lastTick = Date.now();
+}
+
+/* ---------- 离线收益 ---------- */
+function offlineReward() {
+  const away = Date.now() - (S.lastSave || Date.now());
+  if (away < 60_000) return;
+  const minutes = Math.min(away / 60000, 720); // 上限12小时
+  const markets = count('market');
+  const gain = Math.floor(minutes * (markets*0.4 + 0.2));
+  if (gain < 1) return;
+  showInfo('镇长回来了！', `你离开的这段时间，青瓦镇照常运转。<br>集市积攒了 <b style="color:var(--gold)">💰${gain}</b> 银两。`, [
+    { label:`领取 💰${gain}`, fn: () => { S.silver += gain; closeInfo(); updateUI(null); save(); } },
+    { label:`📺 看广告领取 x2（💰${gain*2}）`, ad:true, fn: () => {
+      AdBridge.showRewarded(() => { S.silver += gain*2; closeInfo(); updateUI(null); save(); toast('领取成功！', 'good'); });
+    } },
+  ]);
+}
+
+/* ---------- 速度控制 ---------- */
+document.querySelectorAll('.spd[data-s]').forEach(b => {
+  b.onclick = () => {
+    speed = parseInt(b.dataset.s);
+    document.querySelectorAll('.spd[data-s]').forEach(x=>x.classList.remove('on'));
+    b.classList.add('on');
+  };
+});
+document.getElementById('btn-pause').onclick = function() {
+  paused = !paused;
+  this.textContent = paused ? '▶' : '⏸';
+  if (!paused) lastTick = Date.now();
+};
+
+/* ---------- 主循环 ---------- */
+function loop() {
+  if (!paused && !S.gameOver) {
+    if (Date.now() - lastTick >= MONTH_MS / speed) {
+      lastTick = Date.now();
+      monthlyTick();
+    }
+  }
+  requestAnimationFrame(loop);
+}
+
+/* ---------- 启动 ---------- */
+function start(fresh) {
+  S = fresh ? newState() : (load() || newState());
+  eventCountdown = 3 + Math.floor(Math.random()*3);
+  updateUI(null);
+}
+
+// 开局选择
+const saved = load();
+if (saved) {
+  S = saved;
+  updateUI(null);
+  showInfo('欢迎回来，镇长！', `检测到存档：第 ${saved.year} 年 · ${saved.month} 月，【${LEVELS[saved.level||0].name}】阶段。`, [
+    { label:'继续游戏', fn: () => { closeInfo(); start(false); offlineReward(); } },
+    { label:'重新开局（存档将被覆盖）', fn: () => { closeInfo(); start(true); save(); } },
+  ]);
+} else {
+  start(true);
+  showInfo('上任伊始 👨‍💼', `恭喜你就任青瓦镇镇长！<br><br>眼下的青瓦镇只有一座衙门、两块田和一户人家。你的任务：发展经济、安抚民心，把它建成繁华府城。<br><br><b>提示</b>：每月结算一次收支。满意度低于 20 民心会动荡，粮食见底会闹饥荒。慎重布局，集市建在民居旁边收益更高！`, [
+    { label:'走马上任！', fn: () => { closeInfo(); save(); } },
+  ]);
+  save();
+}
+loop();
+</script>
+</body>
+</html>
