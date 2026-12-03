@@ -82,6 +82,15 @@
   #toast.bad { border: 1px solid var(--red); }
 
   .festival-banner { position: absolute; top: 40px; left: 50%; transform: translateX(-50%); background: linear-gradient(90deg,#c03028,#e06040); padding: 6px 16px; border-radius: 16px; font-size: 12px; font-weight: bold; display: none; z-index: 4; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
+
+  /* ===== 布局工具栏 ===== */
+  #tool-row { display: flex; gap: 6px; align-items: center; margin-bottom: 6px; padding: 0 4px; }
+  .tool { background: var(--panel-light); border: none; color: var(--text); padding: 6px 10px; border-radius: 6px; font-size: 12px; cursor: pointer; }
+  .tool.on { background: var(--gold); color: #333; font-weight: bold; }
+  #tool-hint { font-size: 10px; opacity: .6; margin-left: auto; }
+  .cell.move-src { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .cell.demolish-hl { outline: 2px solid var(--red); outline-offset: -2px; }
+  #rename-input { width: 100%; padding: 10px; border-radius: 8px; border: 1px solid var(--gold); background: var(--panel-light); color: var(--text); font-size: 14px; margin-bottom: 12px; outline: none; }
 </style>
 </head>
 <body>
@@ -115,7 +124,12 @@
   </div>
 
   <div id="buildbar">
-    <h3>⬇ 选择建筑，点击空地建造</h3>
+    <div id="tool-row">
+      <button class="tool" id="tool-move">🚚 移动(10两)</button>
+      <button class="tool" id="tool-demolish">⛏ 拆除(返还30%)</button>
+      <button class="tool" id="tool-rename">✏️ 镇名</button>
+      <span id="tool-hint">点建筑卡后点空地建造</span>
+    </div>
     <div id="build-list"></div>
   </div>
 </div>
@@ -146,6 +160,17 @@
     <p>APK 版此处为穿山甲/优量汇激励视频</p>
     <div id="ad-count">5</div>
     <button id="ad-close" disabled>请稍候...</button>
+  </div>
+</div>
+
+<!-- 改名弹窗 -->
+<div class="overlay" id="rename-overlay">
+  <div class="modal">
+    <h2>✏️ 为你的镇取名</h2>
+    <p>最多 6 个字。（小提醒：上架 TapTap 的商店标题发布后改不了，游戏里的镇名倒是随便改。）</p>
+    <input id="rename-input" maxlength="6" placeholder="青瓦镇">
+    <button class="mbtn" id="rename-ok">确定</button>
+    <button class="mbtn" id="rename-cancel">取消</button>
   </div>
 </div>
 
@@ -208,6 +233,12 @@ const BUILDINGS = {
   academy: { name:'书院',  emoji:'📚', cost:300, unlock:2, desc:'+15满意度，科举机遇' },
   temple:  { name:'城隍庙',emoji:'⛩️', cost:400, unlock:3, desc:'节庆收益翻倍' },
   dock:    { name:'码头',  emoji:'⛵', cost:500, unlock:3, desc:'+50两/月' },
+  inn:      { name:'客栈',  emoji:'🏮', cost:220, unlock:1, desc:'+18两/月，邻近集市/茶馆有协同' },
+  carpentry:{ name:'木匠坊',emoji:'🪚', cost:180, unlock:1, desc:'+15两/月，邻近工坊有协同' },
+  pharmacy: { name:'药铺',  emoji:'🌿', cost:200, unlock:2, desc:'邻近民居提升满意度' },
+  watchtower:{name:'更楼',  emoji:'🚨', cost:120, unlock:2, desc:'震慑宵小（治安事件减少），邻近民居安心' },
+  cloth:    { name:'布庄',  emoji:'🧵', cost:250, unlock:2, desc:'+30两/月' },
+  stage:    { name:'戏台',  emoji:'🎭', cost:350, unlock:3, desc:'+8满意度基线，节庆收益+50%' },
 };
 
 const LEVELS = [
@@ -216,6 +247,57 @@ const LEVELS = [
   { name:'县城', pop:40 },
   { name:'府城', pop:80 },
 ];
+
+/* ---------- 建筑协同效益（范围内触发） ---------- */
+const SYNERGIES = [
+  { a:'market',    b:'house',    r:1, silverPer:2, label:'集市⇄民居' },
+  { a:'teahouse',  b:'market',   r:1, silverPer:3, label:'茶馆⇄集市' },
+  { a:'inn',       b:'market',   r:1, silverPer:4, label:'客栈⇄集市' },
+  { a:'inn',       b:'teahouse', r:1, silverPer:5, label:'客栈⇄茶馆' },
+  { a:'carpentry', b:'workshop', r:1, silverPer:8, label:'木匠坊⇄工坊' },
+  { a:'granary',   b:'farm',     r:2, grainPer:2,  label:'粮仓⇄农田' },
+  { a:'well',      b:'farm',     r:2, grainPer:1,  label:'水井⇄农田' },
+  { a:'pharmacy',  b:'house',    r:2, satPer:1,    label:'药铺⇄民居' },
+  { a:'watchtower',b:'house',    r:2, satPer:1,    label:'更楼⇄民居' },
+  { a:'stage',     b:'teahouse', r:2, satPer:2,    label:'戏台⇄茶馆' },
+  { a:'academy',   b:'house',    r:2, satPer:1,    label:'书院⇄民居' },
+];
+
+function computeSynergies() {
+  const res = { silver:0, grain:0, sat:0, pairs:0 };
+  for (const sy of SYNERGIES) {
+    for (let i=0;i<S.cells.length;i++) {
+      if (S.cells[i] !== sy.a) continue;
+      const x = i % GRID_W, y = (i/GRID_W)|0;
+      for (let dy=-sy.r; dy<=sy.r; dy++) for (let dx=-sy.r; dx<=sy.r; dx++) {
+        if (!dx && !dy) continue;
+        const nx=x+dx, ny=y+dy;
+        if (nx<0||ny<0||nx>=GRID_W||ny>=GRID_H) continue;
+        if (S.cells[ny*GRID_W+nx] === sy.b) {
+          if (sy.silverPer) res.silver += sy.silverPer;
+          if (sy.grainPer) res.grain += sy.grainPer;
+          if (sy.satPer) res.sat += sy.satPer;
+          res.pairs++;
+        }
+      }
+    }
+  }
+  return res;
+}
+
+function buildingSynergyDesc(key) {
+  const parts = [];
+  for (const sy of SYNERGIES) {
+    if (sy.a === key) {
+      const eff = sy.silverPer ? `+${sy.silverPer}两/月` : sy.grainPer ? `+${sy.grainPer}粮/月` : `+${sy.satPer}满意度`;
+      parts.push(`邻近${BUILDINGS[sy.b].name}(≤${sy.r}格)每个${eff}`);
+    } else if (sy.b === key) {
+      const eff = sy.silverPer ? `+${sy.silverPer}两/月` : sy.grainPer ? `+${sy.grainPer}粮/月` : `+${sy.satPer}满意度`;
+      parts.push(`可为${BUILDINGS[sy.a].name}提供协同(${eff})`);
+    }
+  }
+  return parts;
+}
 
 /* ---------- 事件池 ---------- */
 const EVENTS = [
@@ -270,6 +352,54 @@ const EVENTS = [
       { label:'出售 40 粮换 120 两', cost:{grain:40}, effect:{silver:120}, desc:'银两 +120', adDouble:true },
       { label:'囤粮不卖', effect:{}, desc:'观望' },
     ]},
+  // 人口类（随城镇规模与发展时期触发）
+  { cat:'人口', w:4, title:'流民涌入', desc:'镇外来了几户逃荒的流民，在镇口徘徊请求收留。他们能干活，但也带着一张张嘴。',
+    cond: S => S.pop >= 12,
+    choices:[
+      { label:'收留安置（耗粮20）', cost:{grain:20}, effect:{pop:4, sat:3}, desc:'人口 +4，满意度 +3' },
+      { label:'看广告开辟临时安置点', ad:true, effect:{pop:4, sat:3}, desc:'人口 +4，满意度 +3，不耗粮' },
+      { label:'婉拒劝离', effect:{sat:-8}, desc:'满意度 -8' },
+    ]},
+  { cat:'人口', w:3, title:'工坊招工难', desc:'工坊扩产缺人手，东家想招工又怕工钱压不住。',
+    cond: S => count('workshop') > 0 && S.pop >= 15,
+    choices:[
+      { label:'官府贴钱帮招工（20两）', cost:{silver:20}, effect:{sat:5, silver:30}, desc:'满意度 +5，银两 +30（工坊税）' },
+      { label:'压低工钱硬招', effect:{silver:25, sat:-6}, desc:'银两 +25，满意度 -6', adDouble:true },
+    ]},
+  { cat:'人口', w:4, title:'粮价飞涨', desc:'人多了口粮紧俏，米行借机抬价，百姓怨声载道。',
+    cond: S => S.pop >= 20 && S.grain >= 30,
+    choices:[
+      { label:'开仓平价售粮（粮30）', cost:{grain:30}, effect:{sat:8}, desc:'满意度 +8' },
+      { label:'放任米行高价卖（粮30换银60）', cost:{grain:30}, effect:{silver:60, sat:-10}, desc:'银两 +60，满意度 -10', adDouble:true },
+      { label:'不管不问', effect:{sat:-12}, desc:'满意度 -12' },
+    ]},
+  { cat:'人口', w:3, title:'学童失学', desc:'镇上适龄孩童越来越多，却没有像样的学堂，孩子们满街撒欢。',
+    cond: S => S.pop >= 20 && count('academy') === 0,
+    choices:[
+      { label:'设蒙学（60两）', cost:{silver:60}, effect:{sat:10}, desc:'满意度 +10' },
+      { label:'看广告请来老秀才义教', ad:true, effect:{sat:10}, desc:'满意度 +10，不花钱' },
+      { label:'读书无用论', effect:{sat:-8}, desc:'满意度 -8' },
+    ]},
+  { cat:'人口', w:3, title:'老龄化之忧', desc:'镇上白发的比例一年比一年高，田里的劳力渐渐吃紧。',
+    cond: S => S.pop >= 40 && S.year >= 3,
+    choices:[
+      { label:'设粥棚养济（50两）', cost:{silver:50}, effect:{sat:10}, desc:'满意度 +10' },
+      { label:'鼓励迁入年轻人', effect:{sat:4}, desc:'满意度 +4（记得多造民居扩容）' },
+      { label:'加征养老捐', effect:{silver:40, sat:-12}, desc:'银两 +40，满意度 -12', adDouble:true },
+    ]},
+  { cat:'人口', w:3, title:'婚庆喜事潮', desc:'镇上连着办了三场喜事，家家户户跟着沾喜气。',
+    cond: S => S.pop >= 15 && S.sat >= 60,
+    choices:[
+      { label:'官府送贺礼（20两）', cost:{silver:20}, effect:{pop:5, sat:8}, desc:'人口 +5，满意度 +8' },
+      { label:'登门道贺', effect:{pop:3, sat:3}, desc:'人口 +3，满意度 +3', adDouble:true },
+    ]},
+  { cat:'人口', w:3, title:'梁上君子', desc:'连着几户遭了贼，人心惶惶，夜里都睡不安稳。',
+    cond: S => S.pop >= 25 && count('watchtower') === 0,
+    choices:[
+      { label:'加派巡更（30两）', cost:{silver:30}, effect:{sat:4}, desc:'满意度 +4' },
+      { label:'看广告组建更夫队', ad:true, effect:{sat:4}, desc:'满意度 +4，不花钱' },
+      { label:'各家自防', effect:{silver:-30, sat:-8}, desc:'银两 -30，满意度 -8' },
+    ]},
 ];
 
 /* ---------- 游戏状态 ---------- */
@@ -277,6 +407,8 @@ const GRID_W = 7, GRID_H = 9;
 const MONTH_MS = 25000; // 1游戏月 = 25秒
 let S = null;           // state
 let selectedBuild = null;
+let mode = 'build';     // build | move | demolish —— 自定义布局模式
+let moveSrc = -1;       // 移动模式的源格
 let speed = 1, paused = false;
 let lastTick = Date.now();
 let festivalMonths = 0;
@@ -293,6 +425,7 @@ function newState() {
   return {
     cells, silver:150, grain:60, pop:8, sat:60,
     year:1, month:1, level:0, gameOver:false,
+    townName:'青瓦镇',
     lastSave: Date.now(),
   };
 }
@@ -322,27 +455,22 @@ function monthlyTick() {
   const workshops = count('workshop');
   const hasGranary = count('granary') > 0;
 
-  // 粮食产出与消耗
-  d.grain += farms * 8;
+  // 粮食产出与消耗（含协同）
+  const syn = computeSynergies();
+  d.grain += farms * 8 + syn.grain;
   d.grain -= Math.ceil(S.pop * 0.5);
   // 银两收入
-  let marketIncome = 0;
-  for (let i=0;i<S.cells.length;i++) {
-    if (S.cells[i] !== 'market') continue;
-    let inc = 12;
-    const x = i % GRID_W, y = (i/GRID_W)|0;
-    // 3格范围内民居加成
-    for (let dy=-1;dy<=1;dy++) for (let dx=-1;dx<=1;dx++){
-      const nx=x+dx, ny=y+dy;
-      if (nx<0||ny<0||nx>=GRID_W||ny>=GRID_H) continue;
-      if (S.cells[ny*GRID_W+nx]==='house') inc += 2;
-    }
-    marketIncome += inc;
-  }
+  let marketIncome = markets * 12;
   if (festivalMonths > 0) {
-    marketIncome *= (count('temple')>0 ? 3 : 2);
+    let mult = 2;
+    if (count('temple') > 0) mult = 3;      // 城隍庙：节庆收益更高
+    if (count('stage') > 0) mult *= 1.5;    // 戏台：节庆收益+50%
+    marketIncome = Math.round(marketIncome * mult);
   }
-  d.silver += marketIncome + workshops*25 + count('teahouse')*4 + count('dock')*50 + Math.floor(S.pop*0.2);
+  d.silver += marketIncome + syn.silver
+    + workshops*25 + count('teahouse')*4 + count('inn')*18
+    + count('cloth')*30 + count('carpentry')*15 + count('dock')*50
+    + Math.floor(S.pop*0.2);
 
   // 人口迁移：粮足且满意则迁入
   const capacity = houses*4 + 2;
@@ -362,9 +490,9 @@ function monthlyTick() {
     toast('饥荒！粮食见底，居民逃离（人口-3，满意度-12）', 'bad');
   }
 
-  // 满意度自然回归（民生设施影响基线）
-  const baseSat = 50 + count('well')*5 + count('teahouse')*10 + count('academy')*15;
-  S.sat = Math.max(0, Math.min(100, S.sat + Math.sign(baseSat - S.sat) * 2));
+  // 满意度自然回归（民生设施影响基线 + 协同效益）
+  const baseSat = 50 + count('well')*5 + count('teahouse')*10 + count('academy')*15 + count('stage')*8;
+  S.sat = Math.max(0, Math.min(100, S.sat + Math.sign(baseSat - S.sat) * 2 + syn.sat));
   if (S.sat < 20) toast('民心动荡！再这样下去要出事了……', 'bad');
 
   // 时间推进
@@ -387,10 +515,11 @@ function monthlyTick() {
 }
 
 function checkLevel() {
+  const tn = S.townName || '青瓦镇';
   for (let i = LEVELS.length-1; i > S.level; i--) {
     if (S.pop >= LEVELS[i].pop) {
       S.level = i;
-      showInfo('🎉 城镇升级！', `青瓦镇已发展为【${LEVELS[i].name}】！新的建筑已解锁，前往建造栏查看。`, [
+      showInfo('🎉 城镇升级！', `${tn}已发展为【${LEVELS[i].name}】！新的建筑已解锁，前往建造栏查看。`, [
         { label:'太好了！继续经营', fn: closeInfo }
       ]);
       toast(`城镇升级为 ${LEVELS[i].name}！`, 'good');
@@ -399,7 +528,7 @@ function checkLevel() {
   }
   if (S.level === 3 && S.sat >= 60 && !S.wonFlag) {
     S.wonFlag = true;
-    showInfo('🏆 府城大治！', `在你的治理下，青瓦镇成为方圆百里最繁华的府城！百姓安居乐业，你的政绩被载入地方志。<br><br>游戏胜利！不过你可以继续经营，冲击更高的记录。`, [
+    showInfo('🏆 府城大治！', `在你的治理下，${tn}成为方圆百里最繁华的府城！百姓安居乐业，你的政绩被载入地方志。<br><br>游戏胜利！不过你可以继续经营，冲击更高的记录。`, [
       { label:'继续经营', fn: closeInfo }
     ]);
   }
@@ -407,7 +536,7 @@ function checkLevel() {
 
 /* ---------- 事件系统 ---------- */
 function triggerEvent() {
-  const pool = EVENTS.filter(e => !e.req || count(e.req) > 0);
+  const pool = EVENTS.filter(e => (!e.req || count(e.req) > 0) && (!e.cond || e.cond(S)));
   const totalW = pool.reduce((s,e)=>s+e.w,0);
   let r = Math.random() * totalW;
   let ev = pool[0];
@@ -479,22 +608,56 @@ function applyChoice(ev, ch, doubled) {
   save();
 }
 
-/* ---------- 建造 ---------- */
-function tryBuild(idx) {
-  const def = BUILDINGS[selectedBuild];
-  if (!def) { 
-    // 点击已有建筑：提示信息
-    const b = S.cells[idx];
-    if (b) toast(`${BUILDINGS[b].name}：${BUILDINGS[b].desc}`);
+/* ---------- 格子交互（建造 / 移动 / 拆除） ---------- */
+function handleCell(idx) {
+  const cellB = S.cells[idx];
+  if (mode === 'demolish') {
+    if (!cellB) { toast('这里没有建筑'); return; }
+    if (cellB === 'yamen') { toast('衙门是全镇根基，不可拆除！', 'bad'); return; }
+    const refund = Math.floor(BUILDINGS[cellB].cost * 0.3);
+    S.cells[idx] = null;
+    S.silver += refund;
+    toast(`拆除${BUILDINGS[cellB].name}，返还 💰${refund}`, 'good');
+    updateUI(null); save();
     return;
   }
+  if (mode === 'move') {
+    if (moveSrc < 0) {
+      if (!cellB) { toast('先点击要移动的建筑'); return; }
+      if (cellB === 'yamen') { toast('衙门不可移动', 'bad'); return; }
+      moveSrc = idx;
+      toast(`已选中${BUILDINGS[cellB].name}，点击空地放置（花费 💰10）`, 'good');
+      renderGrid();
+      return;
+    }
+    if (idx === moveSrc) { moveSrc = -1; renderGrid(); toast('取消移动'); return; }
+    if (cellB) { toast('目标位置已有建筑', 'bad'); return; }
+    if (S.silver < 10) { toast('银两不足（移动需 10 两）', 'bad'); return; }
+    S.silver -= 10;
+    S.cells[idx] = S.cells[moveSrc];
+    S.cells[moveSrc] = null;
+    moveSrc = -1;
+    toast('搬迁完成', 'good');
+    updateUI(null); save();
+    return;
+  }
+  // build 模式
+  if (!selectedBuild) {
+    if (cellB) {
+      const synParts = buildingSynergyDesc(cellB);
+      toast(`${BUILDINGS[cellB].name}：${BUILDINGS[cellB].desc}${synParts.length ? ' ｜ 协同：' + synParts.join('；') : ''}`);
+    }
+    return;
+  }
+  const def = BUILDINGS[selectedBuild];
   if (def.unlock > S.level) { toast(`${LEVELS[def.unlock].name}解锁后才能建造`, 'bad'); return; }
   if (def.unique && count(selectedBuild) > 0) { toast('该建筑只能建一座', 'bad'); return; }
   if (S.cells[idx]) { toast('这块地已经有建筑了', 'bad'); return; }
   if (S.silver < def.cost) { toast('银两不足！', 'bad'); return; }
   S.silver -= def.cost;
   S.cells[idx] = selectedBuild;
-  toast(`建造了${def.name}`, 'good');
+  const synAfter = buildingSynergyDesc(selectedBuild).length;
+  toast(`建造了${def.name}${synAfter ? '（有协同效益，摆对位置更划算）' : ''}`, 'good');
   updateUI(null);
   save();
 }
@@ -505,7 +668,11 @@ function renderGrid() {
   g.innerHTML = '';
   S.cells.forEach((b, i) => {
     const cell = document.createElement('div');
-    cell.className = 'cell' + (selectedBuild && !b ? ' empty-hl' : '');
+    let cls = 'cell';
+    if (mode === 'build' && selectedBuild && !b) cls += ' empty-hl';
+    if (mode === 'move' && i === moveSrc) cls += ' move-src';
+    if (mode === 'demolish' && b && b !== 'yamen') cls += ' demolish-hl';
+    cell.className = cls;
     if (b) {
       if (BUILDINGS[b].img) {
         const img = document.createElement('img');
@@ -523,7 +690,7 @@ function renderGrid() {
       tag.textContent = BUILDINGS[b].name;
       cell.appendChild(tag);
     }
-    cell.onclick = () => tryBuild(i);
+    cell.onclick = () => handleCell(i);
     g.appendChild(cell);
   });
 }
@@ -540,10 +707,17 @@ function renderBuildBar() {
       (locked ? `<div class="block">🔒 ${LEVELS[def.unlock].name}</div>` : `<div class="bcost">💰${def.cost}</div>`);
     card.onclick = () => {
       if (locked) { toast(`${LEVELS[def.unlock].name}解锁后可用`, 'bad'); return; }
+      mode = 'build'; moveSrc = -1;
+      document.getElementById('tool-move').classList.remove('on');
+      document.getElementById('tool-demolish').classList.remove('on');
       selectedBuild = selectedBuild === key ? null : key;
       renderBuildBar(); renderGrid();
       document.getElementById('map-tip').style.display = selectedBuild ? 'block' : 'none';
-      if (selectedBuild) document.getElementById('map-tip').textContent = `点击空地建造【${def.name}】，再点一次取消`;
+      if (selectedBuild) {
+        const synParts = buildingSynergyDesc(key);
+        const synTxt = synParts.length ? ` ｜ 协同：${synParts.join('；')}` : '';
+        document.getElementById('map-tip').textContent = `点击空地建造【${def.name}】${synTxt}`;
+      }
     };
     list.appendChild(card);
   });
@@ -561,6 +735,7 @@ function updateUI(deltas) {
   }
   document.getElementById('date-text').textContent = `第 ${S.year} 年 · ${S.month} 月`;
   document.getElementById('town-level').textContent = LEVELS[S.level].name;
+  document.getElementById('town-name').textContent = S.townName || '青瓦镇';
   renderGrid(); renderBuildBar();
 }
 
@@ -610,6 +785,41 @@ function offlineReward() {
     } },
   ]);
 }
+
+/* ---------- 布局工具（移动/拆除/改名） ---------- */
+function setMode(m) {
+  mode = (mode === m) ? 'build' : m;
+  if (mode !== 'move') moveSrc = -1;
+  if (mode !== 'build') selectedBuild = null;
+  document.getElementById('tool-move').classList.toggle('on', mode === 'move');
+  document.getElementById('tool-demolish').classList.toggle('on', mode === 'demolish');
+  document.getElementById('map-tip').style.display = 'none';
+  renderGrid(); renderBuildBar();
+  if (mode === 'move') toast('移动模式：点选建筑 → 点空地放置（10两/次）');
+  if (mode === 'demolish') toast('拆除模式：点击建筑拆除，返还30%造价（衙门不可拆）');
+}
+document.getElementById('tool-move').onclick = () => setMode('move');
+document.getElementById('tool-demolish').onclick = () => setMode('demolish');
+document.getElementById('tool-rename').onclick = () => {
+  const ov = document.getElementById('rename-overlay');
+  document.getElementById('rename-input').value = S.townName || '青瓦镇';
+  ov.classList.add('show');
+  paused = true;
+};
+document.getElementById('rename-cancel').onclick = () => {
+  document.getElementById('rename-overlay').classList.remove('show');
+  paused = false; lastTick = Date.now();
+};
+document.getElementById('rename-ok').onclick = () => {
+  const v = document.getElementById('rename-input').value.trim().slice(0, 6);
+  if (v) {
+    S.townName = v;
+    updateUI(null); save();
+    toast(`镇名改为「${v}」`, 'good');
+  }
+  document.getElementById('rename-overlay').classList.remove('show');
+  paused = false; lastTick = Date.now();
+};
 
 /* ---------- 速度控制 ---------- */
 document.querySelectorAll('.spd[data-s]').forEach(b => {
