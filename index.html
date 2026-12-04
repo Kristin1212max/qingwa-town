@@ -17,58 +17,111 @@
   }
   * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
   html, body { height: 100%; overflow: hidden; background: var(--bg); font-family: "PingFang SC", "Microsoft YaHei", sans-serif; color: var(--text); touch-action: manipulation; }
-  #app { display: flex; flex-direction: column; height: 100%; max-width: 520px; margin: 0 auto; }
+  #app { display: flex; flex-direction: column; height: 100%; max-width: 1280px; margin: 0 auto; }
+  #stage { flex: 1; display: flex; min-height: 0; }
 
-  /* ===== 顶栏 ===== */
-  #topbar { background: var(--panel); padding: 8px 10px 6px; box-shadow: 0 2px 6px rgba(0,0,0,.4); z-index: 5; }
-  #title-row { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
-  #town-name { font-weight: bold; font-size: 16px; letter-spacing: 1px; }
-  #town-level { font-size: 11px; background: var(--gold); color: #333; padding: 2px 8px; border-radius: 10px; font-weight: bold; }
-  #date-row { font-size: 11px; opacity: .8; display: flex; justify-content: space-between; align-items: center; }
+  /* ===== 顶栏（横屏单行） ===== */
+  #topbar { background: var(--panel); padding: 6px 10px; box-shadow: 0 2px 6px rgba(0,0,0,.4); z-index: 5;
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  #title-row { display: flex; align-items: center; gap: 6px; flex: 0 0 auto; }
+  #town-name { font-weight: bold; font-size: 15px; letter-spacing: 1px; white-space: nowrap; }
+  #town-level { font-size: 11px; background: var(--gold); color: #333; padding: 2px 8px; border-radius: 10px; font-weight: bold; white-space: nowrap; }
+  #date-row { font-size: 11px; opacity: .9; display: flex; align-items: center; gap: 8px; margin-left: auto; flex: 0 0 auto; }
+  #season-chip { padding: 2px 9px; border-radius: 10px; background: rgba(0,0,0,.3); border: 1px solid rgba(255,255,255,.16); font-weight: bold; }
   #speed-ctrl { display: flex; gap: 4px; }
   .spd { background: var(--panel-light); border: none; color: var(--text); padding: 2px 8px; border-radius: 4px; font-size: 11px; cursor: pointer; }
   .spd.on { background: var(--gold); color: #333; font-weight: bold; }
-  #res-row { display: flex; justify-content: space-between; margin-top: 6px; }
-  .res { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: bold; background: var(--panel-light); padding: 3px 7px; border-radius: 6px; }
+  #res-row { display: flex; gap: 5px; flex-wrap: wrap; flex: 1 1 auto; }
+  .res { display: flex; align-items: center; gap: 3px; font-size: 12px; font-weight: bold; background: var(--panel-light); padding: 3px 7px; border-radius: 6px; white-space: nowrap; }
   .res .delta { font-size: 10px; font-weight: normal; opacity: .8; margin-left: 2px; }
+  #hidden-row { display: none; gap: 4px; align-items: center; flex: 0 0 auto; }
 
-  /* ===== 地图 ===== */
-  #map-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 6px; overflow: hidden; position: relative; }
-  #grid-wrap { position: relative; width: 100%; max-height: 100%; aspect-ratio: 7/9; border-radius: 14px; overflow: hidden;
+  /* ===== 地图（横屏主区） ===== */
+  #map-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 8px; overflow: hidden; position: relative; min-width: 0; }
+  #grid-wrap { position: relative; width: 100%; max-height: 100%; aspect-ratio: 10/8; border-radius: 12px; overflow: hidden;
     background: #4e6b3a;
     box-shadow: inset 0 0 24px rgba(0,0,0,.25); }
   #terrain { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 0; }
-  #grid { position: relative; z-index: 1; display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(9, 1fr); gap: 2px; width: 100%; height: 100%; touch-action: none; }
-  .cell { background: transparent; border-radius: 2px; position: relative; cursor: pointer; }
-  .cell.road { background: transparent; }
+  #fx { position: absolute; inset: 0; width: 100%; height: 100%; image-rendering: pixelated; z-index: 4; pointer-events: none; }
+  #grid { position: absolute; inset: 0; z-index: 1; display: grid; grid-template-columns: repeat(10, 1fr); grid-template-rows: repeat(8, 1fr); width: 100%; height: 100%; touch-action: none; }
+  #bldgs { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+  .bldg { position: absolute; pointer-events: none; }
+  .bldg img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 2px rgba(0,0,0,.32)); transition: filter .6s ease; }
+  .bldg .lv-tag { position: absolute; bottom: 0; right: 0; font-size: 9px; background: rgba(0,0,0,.55); padding: 0 3px; border-radius: 3px; color: #ffe; pointer-events: none; white-space: nowrap; }
+  .bldg .lv-pips { position: absolute; bottom: 0; left: 0; font-size: 9px; color: var(--gold); pointer-events: none; text-shadow: 0 1px 1px #000; }
+  .bldg .snowcap { position: absolute; left: 12%; right: 12%; top: 2%; height: 16%; background: rgba(248,250,255,.92); border-radius: 40% 40% 20% 20%; pointer-events: none; display: none; }
+  body.season-winter .bldg .snowcap { display: block; }
+  body.season-spring .bldg img { filter: drop-shadow(0 3px 2px rgba(0,0,0,.32)) saturate(1.05) brightness(1.03) hue-rotate(-6deg); }
+  body.season-summer .bldg img { filter: drop-shadow(0 3px 2px rgba(0,0,0,.32)) saturate(1.14) brightness(1.02); }
+  body.season-autumn .bldg img { filter: drop-shadow(0 3px 2px rgba(0,0,0,.32)) saturate(1.1) sepia(.22) hue-rotate(-14deg) brightness(.97); }
+  body.season-winter .bldg img { filter: drop-shadow(0 2px 1px rgba(0,0,0,.28)) saturate(.72) brightness(1.1) hue-rotate(8deg); }
+  .cell { background: transparent; position: relative; cursor: pointer; }
   .cell.drop-ok { outline: 2px solid var(--green); outline-offset: -2px; background: rgba(255,255,255,.1); }
-  .cell img { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: contain; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0,0,0,.3)); }
-  .cell .lvl-tag { position: absolute; bottom: 2px; right: 3px; font-size: 8px; background: rgba(0,0,0,.5); padding: 0 3px; border-radius: 3px; color: #ffe; pointer-events: none; }
-  .cell .lv-pips { position: absolute; bottom: 2px; left: 3px; font-size: 8px; color: var(--gold); pointer-events: none; text-shadow: 0 1px 1px #000; }
+  .cell.unreachable { background: rgba(10,14,20,.42); }
+  .cell.move-src { outline: 2px solid var(--blue); outline-offset: -2px; }
+  .cell.demolish-hl { outline: 2px solid var(--red); outline-offset: -2px; }
   #walkers { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
-  .walker { position: absolute; width: 9.5%; height: 8%; margin-left: -4.75%; margin-top: -6.4%;
+  .walker { position: absolute; width: 3.6%; height: 3.2%; margin-left: -1.8%; margin-top: -3%;
     display: flex; align-items: flex-end; justify-content: center;
     transition: left .85s linear, top .85s linear, opacity .45s; pointer-events: none; }
-  .walker canvas { height: 88%; width: auto; image-rendering: pixelated; position: relative; z-index: 1; }
-  .walker::after { content: ''; position: absolute; bottom: -3%; left: 50%; transform: translateX(-50%);
-    width: 46%; height: 9%; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.34) 0%, rgba(0,0,0,0) 70%); }
+  .walker canvas { height: 92%; width: auto; image-rendering: pixelated; position: relative; z-index: 1; }
+  .walker::after { content: ''; position: absolute; bottom: -6%; left: 50%; transform: translateX(-50%);
+    width: 52%; height: 13%; border-radius: 50%; background: radial-gradient(ellipse, rgba(0,0,0,.36) 0%, rgba(0,0,0,0) 70%); }
   #drag-ghost { position: fixed; z-index: 60; pointer-events: none; display: none; filter: drop-shadow(0 5px 4px rgba(0,0,0,.45)); }
   #drag-ghost img { width: 44px; height: 44px; object-fit: contain; image-rendering: pixelated; }
   #drag-ghost span { font-size: 34px; line-height: 44px; }
-  #map-tip { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75); padding: 5px 14px; border-radius: 14px; font-size: 12px; white-space: nowrap; display: none; z-index: 4; }
+  #map-tip { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75); padding: 5px 14px; border-radius: 14px; font-size: 12px; white-space: nowrap; display: none; z-index: 6; max-width: 90%; overflow: hidden; text-overflow: ellipsis; }
 
-  /* ===== 底部建造栏 ===== */
-  #buildbar { background: var(--panel); padding: 8px 6px 10px; box-shadow: 0 -2px 6px rgba(0,0,0,.4); }
-  #buildbar h3 { font-size: 12px; margin: 0 0 6px 6px; opacity: .8; font-weight: normal; }
-  #build-list { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  /* ===== 右侧侧栏（横屏） ===== */
+  #sidebar { width: 302px; flex: 0 0 302px; background: var(--panel); display: flex; flex-direction: column;
+    box-shadow: -2px 0 8px rgba(0,0,0,.35); overflow: hidden; }
+  #side-tabs { display: flex; gap: 4px; padding: 6px 6px 0; flex: 0 0 auto; }
+  .stab { flex: 1; background: var(--panel-light); border: none; color: var(--text); padding: 6px 2px; font-size: 12px; border-radius: 6px 6px 0 0; cursor: pointer; font-weight: bold; }
+  .stab.on { background: var(--gold); color: #333; }
+  #side-body { flex: 1; overflow-y: auto; padding: 8px; }
+  #side-body::-webkit-scrollbar { width: 6px; }
+  #side-body::-webkit-scrollbar-thumb { background: rgba(255,255,255,.16); border-radius: 3px; }
+  .side-pane { display: none; }
+  .side-pane.on { display: block; }
+  .pane-h { font-size: 12px; font-weight: bold; color: var(--gold); margin: 2px 0 6px; letter-spacing: .5px; }
+  .cat-tabs { display: flex; flex-wrap: wrap; gap: 4px; margin-bottom: 8px; }
+  .ctab { background: var(--panel-light); border: none; color: var(--text); font-size: 11px; padding: 3px 8px; border-radius: 10px; cursor: pointer; }
+  .ctab.on { background: var(--blue); color: #10202c; font-weight: bold; }
+  #build-list { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
   #build-list .bcard { touch-action: pan-x; }
-  .bcard { flex: 0 0 76px; background: var(--panel-light); border-radius: 8px; padding: 6px 4px; text-align: center; cursor: pointer; border: 2px solid transparent; user-select: none; }
+  .bcard { background: var(--panel-light); border-radius: 7px; padding: 5px 2px; text-align: center; cursor: pointer; border: 2px solid transparent; user-select: none; }
   .bcard.sel { border-color: var(--gold); background: #5a5a30; }
-  .bcard.locked { opacity: .38; }
-  .bcard img { width: 40px; height: 40px; object-fit: contain; image-rendering: pixelated; }
-  .bcard .bname { font-size: 11px; font-weight: bold; margin-top: 2px; }
-  .bcard .bcost { font-size: 10px; color: var(--gold); }
+  .bcard.locked { opacity: .35; }
+  .bcard img { width: 34px; height: 34px; object-fit: contain; image-rendering: pixelated; }
+  .bcard .bname { font-size: 10px; font-weight: bold; margin-top: 1px; white-space: nowrap; overflow: hidden; }
+  .bcard .bcost { font-size: 9px; color: var(--gold); }
   .bcard .block { font-size: 9px; color: #aaa; }
+  /* 税率滑杆 */
+  .tax-row { display: flex; align-items: center; gap: 6px; margin-bottom: 6px; }
+  .tax-row label { font-size: 11px; flex: 0 0 52px; color: var(--text); }
+  .tax-row input[type=range] { flex: 1; accent-color: var(--gold); height: 18px; }
+  .tax-val { font-size: 11px; font-weight: bold; color: var(--gold); flex: 0 0 62px; text-align: right; }
+  .tax-note { font-size: 10px; line-height: 1.6; opacity: .82; background: rgba(0,0,0,.22); padding: 7px 9px; border-radius: 7px; border-left: 3px solid var(--gold); }
+  /* 商品面板 */
+  .goods-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 5px; }
+  .gitem { background: var(--panel-light); border-radius: 7px; padding: 5px 7px; display: flex; justify-content: space-between; align-items: center; font-size: 11px; }
+  .gitem .gn { display: flex; align-items: center; gap: 4px; }
+  .gitem .gv { font-weight: bold; color: var(--gold); }
+  .gitem .gv.zero { color: #8a8a8a; }
+  .gitem .gsub { font-size: 9px; opacity: .6; display: block; }
+  .chain-line { font-size: 10px; line-height: 1.65; opacity: .85; background: rgba(0,0,0,.22); padding: 7px 9px; border-radius: 7px; margin-bottom: 6px; }
+  .chain-line b { color: var(--green); }
+  .chain-line .warn { color: var(--red); }
+  .chain-line .idle { color: #e0a040; }
+  .flow-chain { font-size: 10px; line-height: 1.7; background: rgba(0,0,0,.22); padding: 7px 9px; border-radius: 7px; margin-bottom: 6px; }
+  .flow-chain .step { color: var(--gold); }
+  /* 季节信息 */
+  .season-note { font-size: 11px; line-height: 1.7; background: rgba(0,0,0,.22); padding: 8px 10px; border-radius: 7px; }
+  .scenery-list { display: grid; grid-template-columns: repeat(3,1fr); gap: 5px; margin-top: 6px; }
+  .sc-item { background: var(--panel-light); border-radius: 7px; padding: 5px 2px; text-align: center; font-size: 10px; }
+  .sc-item .sci { font-size: 20px; }
+  .sc-item .scn { font-weight: bold; margin-top: 2px; }
+  .sc-item .scv { color: var(--green); font-size: 10px; }
 
   /* ===== 弹窗 ===== */
   .overlay { position: fixed; inset: 0; background: rgba(0,0,0,.65); display: none; align-items: center; justify-content: center; z-index: 20; padding: 20px; }
@@ -117,7 +170,20 @@
       <span id="town-name">青瓦镇</span>
       <span id="town-level">村落</span>
     </div>
+    <div id="res-row">
+      <div class="res">💰<span id="r-silver">0</span><span class="delta" id="d-silver"></span></div>
+      <div class="res">🌾<span id="r-grain">0</span><span class="delta" id="d-grain"></span></div>
+      <div class="res">👥<span id="r-pop">0</span><span class="delta" id="d-pop"></span></div>
+      <div class="res">❤️<span id="r-sat">0</span></div>
+    </div>
+    <div id="hidden-row">
+      <div class="res">👑<span id="r-prestige">0</span></div>
+      <div class="res">🕵️<span id="r-suspicion">0</span></div>
+      <div class="res">⚔️<span id="r-troops">0</span></div>
+      <button class="tool" id="btn-coup" style="display:none">👑 举事</button>
+    </div>
     <div id="date-row">
+      <span id="season-chip">春</span>
       <span id="date-text">第 1 年 · 1 月</span>
       <div id="speed-ctrl">
         <button class="spd on" data-s="1">1x</button>
@@ -126,38 +192,71 @@
         <button class="spd" id="btn-pause">⏸</button>
       </div>
     </div>
-    <div id="res-row">
-      <div class="res">💰<span id="r-silver">0</span><span class="delta" id="d-silver"></span></div>
-      <div class="res">🌾<span id="r-grain">0</span><span class="delta" id="d-grain"></span></div>
-      <div class="res">👥<span id="r-pop">0</span><span class="delta" id="d-pop"></span></div>
-      <div class="res">❤️<span id="r-sat">0</span></div>
-    </div>
-    <div id="hidden-row">
-      <div class="res">👑 声望 <span id="r-prestige">0</span></div>
-      <div class="res">🕵️ 猜忌 <span id="r-suspicion">0</span></div>
-      <div class="res">⚔️ 兵力 <span id="r-troops">0</span></div>
-      <button class="tool" id="btn-coup" style="display:none">👑 举事</button>
-    </div>
   </div>
 
-  <div id="map-wrap">
-    <div id="grid-wrap">
-      <canvas id="terrain"></canvas>
-      <div id="grid"></div>
-      <div id="walkers"></div>
+  <div id="stage">
+    <div id="map-wrap">
+      <div id="grid-wrap">
+        <canvas id="terrain"></canvas>
+        <div id="grid"></div>
+        <div id="bldgs"></div>
+        <div id="walkers"></div>
+        <canvas id="fx"></canvas>
+      </div>
+      <div id="map-tip"></div>
+      <div class="festival-banner" id="festival-banner">🎏 庙会进行中：集市收益 x2</div>
     </div>
-    <div id="map-tip"></div>
-    <div class="festival-banner" id="festival-banner">🎏 庙会进行中：集市收益 x2</div>
-  </div>
 
-  <div id="buildbar">
-    <div id="tool-row">
-      <button class="tool" id="tool-move">🚚 移动(10两)</button>
-      <button class="tool" id="tool-demolish">⛏ 拆除(返还30%)</button>
-      <button class="tool" id="tool-rename">✏️ 镇名</button>
-      <span id="tool-hint">点建筑卡后点空地建造</span>
+    <div id="sidebar">
+      <div id="side-tabs">
+        <button class="stab on" data-pane="build">🏗 建造</button>
+        <button class="stab" data-pane="tax">📜 税率</button>
+        <button class="stab" data-pane="chain">🏭 产业</button>
+        <button class="stab" data-pane="season">🍂 四季</button>
+      </div>
+      <div id="side-body">
+        <!-- 建造 -->
+        <div class="side-pane on" id="pane-build">
+          <div id="tool-row">
+            <button class="tool" id="tool-move">🚚 移动</button>
+            <button class="tool" id="tool-demolish">⛏ 拆除</button>
+            <button class="tool" id="tool-rename">✏️ 镇名</button>
+          </div>
+          <div class="pane-h" style="margin-top:8px">分类</div>
+          <div class="cat-tabs" id="cat-tabs"></div>
+          <div id="build-list"></div>
+          <div id="tool-hint" style="font-size:10px;opacity:.6;margin-top:8px">点建筑卡后点空地建造</div>
+        </div>
+        <!-- 税率 -->
+        <div class="side-pane" id="pane-tax">
+          <div class="pane-h">税率旋钮</div>
+          <div class="tax-row">
+            <label>税率</label>
+            <input type="range" id="tax-slider" min="0" max="6" step="1" value="3">
+            <span class="tax-val" id="tax-val">中税</span>
+          </div>
+          <div class="tax-note" id="tax-note"></div>
+          <div class="pane-h" style="margin-top:12px">商路景气</div>
+          <div class="chain-line" id="tax-flow"></div>
+        </div>
+        <!-- 产业 -->
+        <div class="side-pane" id="pane-chain">
+          <div class="pane-h">库存</div>
+          <div class="goods-grid" id="goods-grid"></div>
+          <div class="pane-h" style="margin-top:12px">产业链状态</div>
+          <div id="chain-status"></div>
+          <div class="pane-h" style="margin-top:12px">本镇产线</div>
+          <div class="flow-chain" id="flow-chain"></div>
+        </div>
+        <!-- 四季 -->
+        <div class="side-pane" id="pane-season">
+          <div class="pane-h">节气物候</div>
+          <div class="season-note" id="season-note"></div>
+          <div class="pane-h" style="margin-top:12px">园圃景致</div>
+          <div class="scenery-list" id="scenery-list"></div>
+        </div>
+      </div>
     </div>
-    <div id="build-list"></div>
   </div>
 </div>
 
@@ -247,36 +346,88 @@ const AdBridge = {
   }
 };
 
-/* ---------- 建筑定义 ---------- */
+/* ---------- 商品（产业链中间品） ---------- */
+const GOODS = {
+  grain:   { name:'粮食', icon:'🌾', tier:0, price:2 },
+  veggie:  { name:'菜蔬', icon:'🥬', tier:0, price:3 },
+  fish:    { name:'鱼鲜', icon:'🐟', tier:0, price:4 },
+  timber:  { name:'木材', icon:'🪵', tier:0, price:3 },
+  ore:     { name:'铁砂', icon:'⛏️', tier:0, price:4 },
+  clay:    { name:'陶土', icon:'🟤', tier:0, price:3 },
+  tea:     { name:'茶叶', icon:'🍵', tier:0, price:7 },
+  charcoal:{ name:'木炭', icon:'🔥', tier:1, price:7 },
+  flour:   { name:'面粉', icon:'🥖', tier:1, price:8 },
+  wine:    { name:'酒曲', icon:'🍶', tier:1, price:11 },
+  cloth:   { name:'布匹', icon:'🧶', tier:1, price:12 },
+  iron:    { name:'铁器', icon:'⚒️', tier:2, price:18 },
+  pot:     { name:'陶器', icon:'🏺', tier:2, price:16 },
+};
+
+/* ---------- 建筑定义 ----------
+ * cat:  分类（建造栏分组）
+ * sz:   占地 [宽,高]（格）
+ * raw:  每月产出原料 {商品:数量}
+ * craft:加工 {投入:{商品:数量}, 产出:{商品:数量}}
+ * sell: 每月售出成品 {商品:数量}
+ * serve:消费型 {投入:{商品:数量}, 银两:数值}
+ * scene:景致分
+ */
 const BUILDINGS = {
-  house:   { name:'民居',  img:'assets/house.png',   emoji:'🏠', cost:50,  unlock:0, desc:'+4人口上限，人口自然迁入' },
-  farm:    { name:'农田',  img:'assets/farm.png',    emoji:'🌾', cost:40,  unlock:0, desc:'每月 +8 粮食' },
-  market:  { name:'集市',  img:'assets/market.png',  emoji:'🏪', cost:80,  unlock:0, desc:'每月 +12 两，邻近民居有加成' },
-  well:    { name:'水井',  img:'assets/well.png',    emoji:'⛲', cost:30,  unlock:0, desc:'+5 满意度，防火减损' },
-  yamen:   { name:'衙门',  img:'assets/yamen.png',   emoji:'🏛️', cost:120, unlock:0, unique:true, desc:'建造前提，事件处理力+' },
-  granary: { name:'粮仓',  img:'assets/granary.png', emoji:'🏗️', cost:100, unlock:1, desc:'粮食上限+60，抗灾减损' },
-  teahouse:{ name:'茶馆',  emoji:'🍵', cost:150, unlock:1, desc:'+10 满意度，+4两/月' },
-  workshop:{ name:'工坊',  emoji:'⚒️', cost:200, unlock:1, desc:'+25两/月，需2人口' },
-  clinic:  { name:'义庄',  emoji:'🏥', cost:180, unlock:2, desc:'疫病灾害减半' },
-  academy: { name:'书院',  emoji:'📚', cost:300, unlock:2, desc:'+15满意度，科举机遇' },
-  temple:  { name:'城隍庙',emoji:'⛩️', cost:400, unlock:3, desc:'节庆收益翻倍' },
-  dock:    { name:'码头',  emoji:'⛵', cost:500, unlock:3, desc:'+50两/月' },
-  inn:      { name:'客栈',  emoji:'🏮', cost:220, unlock:1, desc:'+18两/月，邻近集市/茶馆有协同' },
-  carpentry:{ name:'木匠坊',emoji:'🪚', cost:180, unlock:1, desc:'+15两/月，邻近工坊有协同' },
-  pharmacy: { name:'药铺',  emoji:'🌿', cost:200, unlock:2, desc:'邻近民居提升满意度' },
-  watchtower:{name:'更楼',  emoji:'🚨', cost:120, unlock:2, desc:'震慑宵小（治安事件减少），邻近民居安心' },
-  cloth:    { name:'布庄',  emoji:'🧵', cost:250, unlock:2, desc:'+30两/月' },
-  stage:    { name:'戏台',  emoji:'🎭', cost:350, unlock:3, desc:'+8满意度基线，节庆收益+50%' },
-  winehouse:{ name:'酒肆',  emoji:'🍶', cost:280, unlock:2, desc:'+22两/月，邻近集市/客栈有协同' },
-  pawnshop: { name:'当铺',  emoji:'💰', cost:320, unlock:2, desc:'+28两/月，商贾往来的钱庄买卖' },
-  smithy:   { name:'铁匠铺',emoji:'🔨', cost:240, unlock:1, desc:'+20两/月，邻近工坊/木匠坊有协同' },
-  dyehouse: { name:'染坊',  emoji:'🎨', cost:260, unlock:2, desc:'+22两/月，邻近布庄有协同' },
-  archway:  { name:'牌坊',  emoji:'🧧', cost:350, unlock:3, unique:true, desc:'全镇满意度基线+12，功名的门面' },
-  drumtower:{ name:'鼓楼',  emoji:'🥁', cost:300, unlock:3, desc:'+8满意度基线，晨钟暮鼓震慑宵小' },
-  kiln:     { name:'窑坊',  emoji:'🏺', cost:380, unlock:3, desc:'+35两/月，邻近码头有协同' },
-  escort:   { name:'镖局',  emoji:'🛡️', cost:400, unlock:3, desc:'+30两/月，护商路，邻近码头/当铺有协同' },
-  barracks: { name:'兵营',  emoji:'⚔️', cost:600, hidden:true, unique:true, desc:'每月+3兵力。怀擎天之志者，方见此楼。' },
-  road:     { name:'道路',  emoji:'', cost:10, unlock:0, walk:true, desc:'百姓沿路出行；商铺临路每月 +3 两' },
+  /* ===== 居住 ===== */
+  house:    { name:'民居',  cat:'居住', img:'assets/house.png', emoji:'🏠', cost:50,  unlock:0, desc:'+4人口上限，人口自然迁入' },
+  courtyard:{ name:'宅院',  cat:'居住', img:'assets/house.png', emoji:'🏯', cost:180, unlock:2, sz:[2,2], desc:'+14人口上限，庭院宽敞' },
+  /* ===== 农桑（原料层） ===== */
+  farm:     { name:'农田',  cat:'农桑', img:'assets/farm.png', emoji:'🌾', cost:40,  unlock:0, raw:{grain:8}, desc:'每月产粮8，冬季休耕需存粮' },
+  field:    { name:'菜园',  cat:'农桑', emoji:'🥬', cost:70,  unlock:1, raw:{veggie:6}, desc:'每月产菜蔬，四季不断' },
+  fishpond: { name:'渔场',  cat:'农桑', emoji:'🎣', cost:120, unlock:1, raw:{fish:5}, desc:'每月得鱼鲜，冬月减产' },
+  timberyard:{name:'伐木场',cat:'农桑', emoji:'🪓', cost:110, unlock:1, raw:{timber:6}, desc:'每月伐木取材' },
+  claypit:  { name:'陶土坑',cat:'农桑', emoji:'🕳️', cost:100, unlock:2, raw:{clay:6}, desc:'每月取陶土' },
+  teahill:  { name:'茶山',  cat:'农桑', emoji:'🌿', cost:200, unlock:2, raw:{tea:4}, desc:'每月采茶，春夏最盛' },
+  /* ===== 工坊（加工层） ===== */
+  mill:     { name:'磨坊',  cat:'工坊', emoji:'🌀', cost:160, unlock:1, craft:{in:{grain:3}, out:{flour:2}}, desc:'磨粮成粉 · 断料停工' },
+  winery:   { name:'酒坊',  cat:'工坊', emoji:'🍶', cost:220, unlock:2, craft:{in:{grain:2}, out:{wine:1}}, desc:'酿酒 · 缺粮停工' },
+  charcoal: { name:'炭窑',  cat:'工坊', emoji:'🔥', cost:140, unlock:1, craft:{in:{timber:2}, out:{charcoal:1}}, desc:'烧炭供冶铁 · 无木停工' },
+  smithy:   { name:'铁匠铺',cat:'工坊', emoji:'🔨', cost:240, unlock:1, craft:{in:{ore:1,charcoal:1}, out:{iron:1}}, desc:'冶铁 · 缺砂缺炭停工' },
+  kiln:     { name:'窑坊',  cat:'工坊', emoji:'🏺', cost:380, unlock:3, craft:{in:{clay:3}, out:{pot:2}}, desc:'烧陶 · 无土停工' },
+  weaver:   { name:'织坊',  cat:'工坊', emoji:'🧶', cost:240, unlock:2, craft:{in:{timber:1}, out:{cloth:1}}, desc:'织布成匹 · 无木停工' },
+  dyehouse: { name:'染坊',  cat:'工坊', emoji:'🎨', cost:260, unlock:2, craft:{in:{cloth:1}, out:{cloth:1}}, desc:'染布增色，售价更高' },
+  carpentry:{ name:'木匠坊',cat:'工坊', emoji:'🪚', cost:180, unlock:1, craft:{in:{timber:2}, out:{timber:1}}, desc:'木作匠人，耗材出器' },
+  workshop: { name:'工坊',  cat:'工坊', emoji:'⚒️', cost:200, unlock:1, sell:{iron:2}, desc:'铁器成器售出' },
+  /* ===== 商贸（流通层） ===== */
+  market:   { name:'集市',  cat:'商贸', img:'assets/market.png', emoji:'🏪', cost:80,  unlock:0, sell:{grain:2,veggie:2,fish:2}, desc:'每月售出存货，客流越多卖得越多' },
+  inn:      { name:'客栈',  cat:'商贸', emoji:'🏮', cost:220, unlock:1, sz:[2,2], serve:{in:{grain:2,veggie:1}, silver:30}, desc:'招徕客商 · 无粮无菜则闭门' },
+  teahouse: { name:'茶馆',  cat:'商贸', emoji:'🍵', cost:150, unlock:1, serve:{in:{tea:1}, silver:22}, desc:'品茗论道 · 无茶则冷灶' },
+  winehouse:{ name:'酒肆',  cat:'商贸', emoji:'🍶', cost:280, unlock:2, serve:{in:{wine:1}, silver:34}, desc:'饮酒作乐 · 无酒则冷清' },
+  restaurant:{name:'酒楼',  cat:'商贸', emoji:'🍜', cost:340, unlock:2, sz:[2,2], serve:{in:{veggie:1,fish:1,flour:1}, silver:52}, desc:'菜鱼粉齐备方开张' },
+  pawnshop: { name:'当铺',  cat:'商贸', emoji:'💰', cost:320, unlock:2, sell:{pot:2,iron:2}, desc:'收当器皿铁器' },
+  cloth:    { name:'布庄',  cat:'商贸', emoji:'🧵', cost:250, unlock:2, sell:{cloth:2}, desc:'布匹零售' },
+  escrow:   { name:'货栈',  cat:'商贸', emoji:'🏬', cost:300, unlock:2, sz:[2,2], desc:'存货上限+120，客商云集' },
+  dock:     { name:'码头',  cat:'商贸', emoji:'⛵', cost:500, unlock:3, sz:[2,2], desc:'+50两/月，货物入镇' },
+  /* ===== 民生 ===== */
+  well:     { name:'水井',  cat:'民生', img:'assets/well.png', emoji:'⛲', cost:30,  unlock:0, desc:'+5满意度，防火减损' },
+  yamen:    { name:'衙门',  cat:'民生', img:'assets/yamen.png', emoji:'🏛️', cost:120, unlock:0, unique:true, desc:'镇治根基，事件处理力+' },
+  granary:  { name:'粮仓',  cat:'民生', img:'assets/granary.png', emoji:'🏗️', cost:100, unlock:1, desc:'粮食上限+60，抗灾减损' },
+  clinic:   { name:'义庄',  cat:'民生', emoji:'🏥', cost:180, unlock:2, desc:'疫病灾害减半' },
+  academy:  { name:'书院',  cat:'民生', emoji:'📚', cost:300, unlock:2, sz:[2,2], desc:'+15满意度，科举机遇' },
+  temple:   { name:'城隍庙',cat:'民生', emoji:'⛩️', cost:400, unlock:3, sz:[2,2], desc:'节庆收益翻倍' },
+  pharmacy: { name:'药铺',  cat:'民生', emoji:'🌿', cost:200, unlock:2, desc:'邻近民居提升满意度' },
+  watchtower:{name:'更楼',  cat:'民生', emoji:'🚨', cost:120, unlock:2, desc:'震慑宵小，治安事件减少' },
+  stage:    { name:'戏台',  cat:'民生', emoji:'🎭', cost:350, unlock:3, desc:'+8满意度基线，节庆收益+50%' },
+  archway:  { name:'牌坊',  cat:'民生', emoji:'🧧', cost:350, unlock:3, unique:true, desc:'全镇满意度基线+12，功名门面' },
+  drumtower:{ name:'鼓楼',  cat:'民生', emoji:'🥁', cost:300, unlock:3, desc:'+8满意度基线，晨钟暮鼓' },
+  escort:   { name:'镖局',  cat:'民生', emoji:'🛡️', cost:400, unlock:3, desc:'+30两/月，护商路' },
+  /* ===== 园圃（景观层） ===== */
+  peach:    { name:'桃林',  cat:'园圃', emoji:'🌸', cost:90,  unlock:1, scene:3, desc:'景致+3，春日灼灼' },
+  bamboo:   { name:'竹林',  cat:'园圃', emoji:'🎋', cost:80,  unlock:1, scene:2, desc:'景致+2，幽篁清风' },
+  chrysanth:{ name:'菊丛',  cat:'园圃', emoji:'🌼', cost:70,  unlock:1, scene:2, desc:'景致+2，秋日赏菊' },
+  rockery:  { name:'假山',  cat:'园圃', emoji:'⛰️', cost:160, unlock:2, scene:5, desc:'景致+5，叠石为园' },
+  lotuspond:{ name:'荷塘',  cat:'园圃', emoji:'🪷', cost:200, unlock:2, scene:6, desc:'景致+6，夏日荷香' },
+  osmanthus:{name:'桂树',  cat:'园圃', emoji:'🌾', cost:140, unlock:2, scene:4, desc:'景致+4，秋来桂香' },
+  flowerbed:{ name:'花圃',  cat:'园圃', emoji:'🌺', cost:60,  unlock:1, scene:1, desc:'景致+1，四时花信' },
+  /* ===== 军务（隐藏线路） ===== */
+  barracks: { name:'兵营',  cat:'军务', emoji:'⚔️', cost:600, unlock:3, sz:[2,2], hidden:true, unique:true, desc:'每月+3兵力。怀擎天之志者，方见此楼。' },
+  /* ===== 基建 ===== */
+  road:     { name:'道路',  cat:'基建', emoji:'', cost:10, unlock:0, walk:true, desc:'铺路解锁周边地界的建造权' },
 };
 
 /* ---------- 建筑升级（Lv1/2/3 产出表） ---------- */
@@ -285,6 +436,13 @@ const UPGRADEABLE = {
   farm:     [8, 12, 17],    // 粮/月
   market:   [12, 18, 26],   // 两/月
   workshop: [25, 38, 55],   // 两/月
+  field:    [6, 9, 13],     // 菜蔬/月
+  fishpond: [5, 8, 11],     // 鱼鲜/月
+  timberyard:[6, 9, 13],    // 木材/月
+  mill:     [2, 3, 5],      // 面粉/月
+  winery:   [1, 2, 3],      // 酒曲/月
+  teahouse: [14, 20, 28],   // 两/月
+  inn:      [20, 28, 38],   // 两/月
 };
 function cellLv(i) { return (S.lv && S.lv[i]) || 1; }
 function upgradeCost(t, lv) { return Math.floor(BUILDINGS[t].cost * lv * 1.2); }
@@ -317,6 +475,23 @@ const SYNERGIES = [
   { a:'kiln',      b:'dock',     r:2, silverPer:6, label:'窑坊⇄码头' },
   { a:'escort',    b:'dock',     r:2, silverPer:5, label:'镖局⇄码头' },
   { a:'escort',    b:'pawnshop', r:1, silverPer:4, label:'镖局⇄当铺' },
+  // ===== v0.7 产业链协同 =====
+  { a:'mill',      b:'farm',     r:2, grainPer:2,  label:'磨坊⇄农田' },
+  { a:'winery',    b:'farm',     r:2, grainPer:2,  label:'酒坊⇄农田' },
+  { a:'charcoal',  b:'timberyard',r:2, silverPer:5,label:'炭窑⇄伐木场' },
+  { a:'smithy',    b:'charcoal', r:2, silverPer:6, label:'铁匠铺⇄炭窑' },
+  { a:'weaver',    b:'timberyard',r:2, silverPer:5,label:'织坊⇄伐木场' },
+  { a:'kiln',      b:'claypit',  r:2, silverPer:6, label:'窑坊⇄陶土坑' },
+  { a:'restaurant',b:'fishpond',r:2, silverPer:5, label:'酒楼⇄渔场' },
+  { a:'restaurant',b:'field',    r:2, silverPer:5, label:'酒楼⇄菜园' },
+  { a:'teahouse',  b:'teahill',  r:2, silverPer:4, label:'茶馆⇄茶山' },
+  { a:'inn',       b:'market',   r:2, silverPer:5, label:'客栈⇄集市' },
+  { a:'escrow',    b:'market',   r:2, silverPer:4, label:'货栈⇄集市' },
+  { a:'peach',     b:'inn',      r:2, satPer:1,    label:'桃林⇄客栈' },
+  { a:'lotuspond', b:'restaurant',r:2, satPer:1,   label:'荷塘⇄酒楼' },
+  { a:'bamboo',    b:'academy',  r:2, satPer:1,    label:'竹林⇄书院' },
+  { a:'rockery',   b:'teahouse', r:2, satPer:1,    label:'假山⇄茶馆' },
+  { a:'osmanthus', b:'market',   r:2, silverPer:3, label:'桂树⇄集市' },
 ];
 
 function computeSynergies() {
@@ -655,10 +830,386 @@ const EVENTS = [
       suspects:['收当伙计——负责收当与入柜', '柜台掌柜——当铺东家', '来当的客商——自称镯子是真的'],
       answer:0, reward:{silver:60, sat:6, prestige:4}, penalty:{sat:-6},
     }},
+
+  /* ===== v0.7 新增：产业链 / 税务 / 景致 / 四季 =====
+   * 让新系统变成"有代入感的故事"，而不只是数字面板
+   */
+  { cat:'产业', w:3, title:'磨坊缺粮', desc:'磨坊的学徒跑来禀报：仓里陈粮已尽，石磨空转。街面上有人嘀咕：镇长只建厂，不备粮。',
+    cond: S => count('mill') > 0 && (S.goods && (S.goods.grain||0) < 6),
+    choices:[
+      { label:'开仓平粜，粮价压到三成（粮30）', cost:{grain:30}, effect:{sat:8, silver:-20}, desc:'满意度+8，银两-20，民心稳住' },
+      { label:'看广告紧急征调邻村余粮', ad:true, effect:{sat:5}, desc:'满意度+5，不耗粮' },
+      { label:'让磨坊暂歇，改做别的营生', effect:{silver:30, sat:-5}, desc:'银两+30（省下的人工），满意度-5' },
+    ]},
+  { cat:'产业', w:3, title:'酒楼断货', desc:'酒楼厨子掀了锅盖：菜蔬鱼鲜俱缺，客人等了一炷香还没上菜，掌柜的脸比锅底还黑。',
+    cond: S => count('restaurant') > 0 && (S.goods && ((S.goods.veggie||0) < 1 || (S.goods.fish||0) < 1)),
+    choices:[
+      { label:'限客三日，缩减菜单（银两15）', cost:{silver:15}, effect:{sat:-3}, desc:'银两-15，满意度-3，保住口碑' },
+      { label:'高价从邻镇采买（银两50）', cost:{silver:50}, effect:{sat:6}, desc:'银两-50，满意度+6' },
+      { label:'看广告广贴告示招揽供货', ad:true, effect:{sat:4}, desc:'满意度+4，不花钱' },
+    ]},
+  { cat:'产业', w:2, title:'铁料告罄', desc:'铁匠铺的炉火熄了——铁砂与木炭都断了，匠人们蹲在炉边生闷气。',
+    cond: S => count('smithy') > 0 && (S.goods && ((S.goods.ore||0) < 1 || (S.goods.charcoal||0) < 1)),
+    choices:[
+      { label:'开矿伐木补足原料（银两60）', cost:{silver:60}, effect:{sat:4}, desc:'银两-60，满意度+4' },
+      { label:'改营修缮农具（小利）', effect:{silver:25, sat:-2}, desc:'银两+25，满意度-2' },
+    ]},
+  { cat:'产业', w:2, title:'货栈爆满', desc:'货栈仓门都关不上了，粮食布匹堆到房梁，米袋压在茶罐上——再不扩容，货物都要霉了。',
+    cond: S => (S.goods && Object.keys(S.goods).some(g => S.goods[g] >= goodsCap() - 2)) && count('escrow') < 3,
+    choices:[
+      { label:'扩建成货栈（银两150）', cost:{silver:150}, effect:{sat:3}, desc:'银两-150，存货上限+100' },
+      { label:'低价倾销，腾出货位', effect:{silver:40, sat:-4}, desc:'银两+40，满意度-4' },
+    ]},
+  { cat:'税务', w:2, title:'税吏下乡', desc:'税吏带着账簿挨家挨户核查，笔尖在纸上刮得沙沙响，村里人躲在门后不敢出声。',
+    choices:[
+      { label:'加征一笔（银两80，民心受损）', cost:{silver:80}, effect:{sat:-8}, desc:'银两+80，满意度-8' },
+      { label:'看广告上下打点，免了这一趟', ad:true, effect:{sat:-2}, desc:'满意度-2，不花钱' },
+      { label:'如实报账，按律缴纳', effect:{sat:2, silver:-20}, desc:'银两-20，满意度+2' },
+    ]},
+  { cat:'税务', w:2, title:'商民请愿', desc:'商会的老掌柜带着七八家铺子来衙门跪求：税负太重，做买卖的都比着往别处跑。',
+    cond: S => (S.tax||3) >= 5,
+    choices:[
+      { label:'减税一档安抚商民', effect:{sat:6, silver:-25}, desc:'满意度+6，银两-25' },
+      { label:'加派杂税贴补国库', effect:{silver:45, sat:-9}, desc:'银两+45，满意度-9' },
+      { label:'看广告召开商民座谈会共商对策', ad:true, effect:{sat:3}, desc:'满意度+3，不花钱' },
+    ]},
+  { cat:'景致', w:2, title:'花木待修', desc:'园圃的草木杂乱生枝，游客直摇头，说这镇子"有货无景，看了扫兴"。',
+    cond: S => count('peach') + count('bamboo') + count('lotuspond') + count('rockery') > 0,
+    choices:[
+      { label:'雇工修葺（银两40）', cost:{silver:40}, effect:{sat:6}, desc:'满意度+6' },
+      { label:'看广告招募乡绅义捐', ad:true, effect:{sat:4}, desc:'满意度+4，不花钱' },
+      { label:'任其生长', effect:{sat:-4}, desc:'满意度-4' },
+    ]},
+  { cat:'景致', w:2, title:'文人雅集', desc:'几位青衫客人在桃林下煮茶论诗，说要替镇子扬名，但少不得要些茶水钱。',
+    cond: S => count('peach') > 0 || count('bamboo') > 0 || count('lotuspond') > 0,
+    choices:[
+      { label:'设宴款待（银两50）', cost:{silver:50}, effect:{sat:10, prestige:5}, desc:'满意度+10，声望+5' },
+      { label:'看广告请茶馆掌柜代为张罗', ad:true, effect:{sat:6, prestige:2}, desc:'满意度+6，声望+2，不花钱' },
+      { label:'闭门谢客', effect:{sat:-5, prestige:-2}, desc:'满意度-5，声望-2' },
+    ]},
+  { cat:'四季', w:3, title:'寒潮提前', desc:'北风比往年早到了半个月，屋瓦上结着白霜，柴炭的价格一日三涨。',
+    cond: S => S.month >= 10 || S.month <= 2,
+    choices:[
+      { label:'官办粥棚，熬粥施济（粮25，银两20）', cost:{grain:25, silver:20}, effect:{sat:10}, desc:'满意度+10' },
+      { label:'看广告募捐寒衣', ad:true, effect:{sat:6}, desc:'满意度+6，不耗物资' },
+      { label:'各家自便', effect:{sat:-6}, desc:'满意度-6' },
+    ]},
+  { cat:'四季', w:3, title:'春荒乏粮', desc:'青黄不接，仓里的粮食见底。里正搓着手问：大人，粥棚还开不开？',
+    cond: S => (S.grain||0) < 30 && S.pop >= 15,
+    choices:[
+      { label:'开仓放粮，平抑粮价', cost:{grain:40}, effect:{sat:12}, desc:'满意度+12' },
+      { label:'看广告向富户募捐', ad:true, effect:{sat:7}, desc:'满意度+7' },
+      { label:'闭仓不发，等春耕后再看', effect:{sat:-10}, desc:'满意度-10' },
+    ]},
+  { cat:'四季', w:2, title:'秋后算账', desc:'一年到头，账房先生抱着一摞单子来对账：今年进项几何，开支几许，得给大人报个明白。',
+    cond: S => S.month === 10,
+    choices:[
+      { label:'细查账目，赏账房（银两30）', cost:{silver:30}, effect:{sat:5, prestige:2}, desc:'满意度+5，声望+2' },
+      { label:'看广告请专业账房核账', ad:true, effect:{sat:3}, desc:'满意度+3' },
+      { label:'挥挥手让他退下', effect:{}, desc:'无事发生' },
+    ]},
 ];
 
 /* ---------- 游戏状态 ---------- */
-const GRID_W = 7, GRID_H = 9;
+/* =========================================================
+ * v0.7 核心引擎模块 —— 网格多格占地 / 道路可达 / 产业链 / 税率 / 四季 / 景致
+ * 追加在原游戏逻辑之前，供下方代码调用
+ * ========================================================= */
+
+/* ---------- 网格常量（横屏 10x8） ---------- */
+const GRID_W = 10, GRID_H = 8;
+
+/* ---------- 税率档位 ---------- */
+const TAX_LEVELS = [
+  { name:'极轻', mul:0.55, sat:+6, pop:+2, note:'轻徭薄赋，百姓安居，然国库空虚，难以为继。' },
+  { name:'很轻', mul:0.70, sat:+4, pop:+1, note:'赋税极薄，商旅称便，但修桥铺路皆需自掏腰包。' },
+  { name:'轻',   mul:0.85, sat:+2, pop:+1, note:'税负稍减，民间尚可度日，户部略有微词。' },
+  { name:'中',   mul:1.00, sat:0,  pop:0,  note:'中规中矩，国用民生两不耽误。' },
+  { name:'偏重', mul:1.18, sat:-3, pop:-1, note:'税负渐重，商户开始皱眉，流言渐起。' },
+  { name:'重',   mul:1.38, sat:-7, pop:-2, note:'苛政已至，怨声载道，迁户渐多。' },
+  { name:'极重', mul:1.60, sat:-13,pop:-4, note:'苛捐杂税，罄室之民时有逃亡之叹。' },
+];
+
+/* ---------- 四季 ---------- */
+const SEASONS = [
+  { key:'spring', name:'春', months:[3,4,5],   desc:'东风解冻，草木萌发。农田得墒，茶山采新。', grass:['#5c8044','#628a48','#547a3c','#6b9450','#4f7338'], deco:'flower' },
+  { key:'summer', name:'夏', months:[6,7,8],   desc:'骄阳似火，蝉鸣不休。荷塘风荷最盛，渔获亦丰。', grass:['#3f6630','#456e34','#39602c','#4a7639','#34592a'], deco:'firefly' },
+  { key:'autumn', name:'秋', months:[9,10,11], desc:'天高气爽，稻谷垂金。桂子飘香，最宜登高。', grass:['#7a7a3c','#86823f','#6e7034','#918a48','#646630'], deco:'leaf' },
+  { key:'winter', name:'冬', months:[12,1,2],  desc:'朔风凛冽，万物收藏。农田休耕，全赖存粮度日。', grass:['#8a8a86','#96968f','#7e7e7a','#a0a09a','#747470'], deco:'snow' },
+];
+function currentSeason() {
+  const m = S.month;
+  for (const s of SEASONS) if (s.months.includes(m)) return s;
+  return SEASONS[0];
+}
+
+/* ---------- 占地计算 ---------- */
+function bldgSize(key) {
+  const d = BUILDINGS[key];
+  return (d && d.sz) ? d.sz : [1,1];
+}
+/* 该建筑占据的所有格索引（含锚点左上角） */
+function footprint(idx) {
+  const key = S.cells[idx];
+  if (!key) return [];
+  const [w,h] = bldgSize(key);
+  const x = idx % GRID_W, y = (idx/GRID_W)|0;
+  const out = [];
+  for (let dy=0; dy<h; dy++) for (let dx=0; dx<w; dx++) {
+    const nx = x+dx, ny = y+dy;
+    if (nx>=GRID_W || ny>=GRID_H) continue;
+    out.push(ny*GRID_W+nx);
+  }
+  return out;
+}
+/* 格子是否被某建筑占用（含多格建筑的非锚点格） */
+function cellOwner(idx) {
+  if (S.cells[idx]) return S.cells[idx];
+  const x = idx % GRID_W, y = (idx/GRID_W)|0;
+  for (let i=0; i<S.cells.length; i++) {
+    if (!S.cells[i]) continue;
+    const [w,h] = bldgSize(S.cells[i]);
+    if (w===1 && h===1) continue;
+    const ax = i % GRID_W, ay = (i/GRID_W)|0;
+    if (x>=ax && x<ax+w && y>=ay && y<ay+h) return S.cells[i];
+  }
+  return null;
+}
+/* 放置合法性：占地范围内无建筑，且不越界 */
+function canPlaceAt(idx, key) {
+  const [w,h] = bldgSize(key);
+  const x = idx % GRID_W, y = (idx/GRID_W)|0;
+  if (x + w > GRID_W || y + h > GRID_H) return '超出镇界';
+  for (let dy=0; dy<h; dy++) for (let dx=0; dx<w; dx++) {
+    const ni = (y+dy)*GRID_W + (x+dx);
+    if (cellOwner(ni)) return '此处已有建筑';
+  }
+  return null;
+}
+
+/* ---------- 道路可达性（核心化：铺路解锁周边建造权） ---------- */
+/* 道路覆盖半径（切比雪夫）：道路格本身 + 周围 N 格外可建造 */
+const ROAD_REACH = 1;
+function isReachable(idx) {
+  const x = idx % GRID_W, y = (idx/GRID_W)|0;
+  for (let i=0; i<S.cells.length; i++) {
+    if (S.cells[i] !== 'road') continue;
+    const ax = i % GRID_W, ay = (i/GRID_W)|0;
+    if (Math.abs(ax-x) <= ROAD_REACH && Math.abs(ay-y) <= ROAD_REACH) return true;
+  }
+  return false;
+}
+/* 道路总长（影响客流） */
+function roadCount() { return count('road'); }
+/* 客流：路网密度 + 景致 + 满意度 → 商业收入倍率 */
+function trafficIndex() {
+  const roads = roadCount();
+  const scenery = sceneScore();
+  const t = roads * 0.10 + scenery * 0.06 + (S.sat-50)/60;
+  return Math.max(0.35, Math.min(2.2, 1 + t*0.28));
+}
+
+/* ---------- 景致分 ---------- */
+function sceneScore() {
+  let s = 0;
+  for (const c of S.cells) if (c && BUILDINGS[c] && BUILDINGS[c].scene) s += BUILDINGS[c].scene;
+  return s;
+}
+/* 景观组合加成（同类成群） */
+const SCENE_COMBOS = [
+  { type:'peach',   need:3, bonus:3, label:'桃林成片' },
+  { type:'bamboo',  need:3, bonus:2, label:'竹林幽深' },
+  { type:'lotuspond',need:2,bonus:3, label:'荷塘映景' },
+  { type:'rockery', need:2, bonus:2, label:'叠石为园' },
+  { type:'osmanthus',need:2,bonus:2, label:'桂影成列' },
+  { type:'chrysanth',need:3,bonus:2, label:'菊黄满阶' },
+];
+function sceneBonus() {
+  let b = 0, notes = [];
+  for (const cb of SCENE_COMBOS) {
+    if (count(cb.type) >= cb.need) { b += cb.bonus; notes.push(cb.label); }
+  }
+  return { bonus:b, notes };
+}
+
+/* ---------- 商品库存 ---------- */
+function goodsCap() {
+  // 基础库存上限较低，靠货栈扩容 —— 让"存货"成为需要规划的资源
+  return 40 + count('granary') * 40 + count('escrow') * 100;
+}
+function addGoods(g, amt) {
+  if (!S.goods) S.goods = {};
+  const cap = goodsCap();
+  const before = S.goods[g] || 0;
+  S.goods[g] = Math.max(0, Math.min(cap, before + amt));
+  const lost = amt - (S.goods[g] - before);
+  if (lost > 0.5) {
+    // 满仓损失：提示玩家建货栈
+    if (!S.fullWarn || Date.now() - S.fullWarn > 30000) {
+      S.fullWarn = Date.now();
+      toast(`${GOODS[g].name}堆满货栈，溢出${Math.round(lost)}（可建货栈扩容）`, 'bad');
+    }
+  }
+  return S.goods[g] - before;   // 实际入库量
+}
+function takeGoods(g, amt) {
+  if (!S.goods) S.goods = {};
+  const have = S.goods[g] || 0;
+  const take = Math.min(have, amt);
+  S.goods[g] = have - take;
+  return take;
+}
+function hasGoods(req) {
+  if (!S.goods) S.goods = {};
+  for (const k in req) if ((S.goods[k]||0) < req[k]) return false;
+  return true;
+}
+
+/* ---------- 产业链：原料层 ---------- */
+function seasonalRawMult(key, season) {
+  // 返回该原料建筑在当前季节的产量倍率
+  if (key === 'farm') {
+    if (season.key === 'winter') return 0;      // 冬季休耕
+    if (season.key === 'autumn') return 1.4;    // 秋收
+    if (season.key === 'spring') return 1.1;
+    return 1.2;                                  // 夏季
+  }
+  if (key === 'teahill') {
+    if (season.key === 'spring' || season.key === 'summer') return 1.5;
+    if (season.key === 'winter') return 0.3;
+    return 0.8;
+  }
+  if (key === 'fishpond') {
+    if (season.key === 'summer') return 1.3;
+    if (season.key === 'winter') return 0.5;
+    return 1;
+  }
+  return 1;
+}
+
+/* ---------- 产业链：完整结算 ---------- */
+/* 返回本月产业链报告 */
+function runIndustryChain(season) {
+  const report = { produced:{}, crafted:{}, sold:{}, served:{}, idle:[], flow:0 };
+  const traffic = trafficIndex();
+  // 建筑等级 → 产能倍率（Lv1=1.0, Lv2=1.45, Lv3=2.0）
+  const lvMul = (idx) => { const l = cellLv(idx); return l === 2 ? 1.45 : l === 3 ? 2.0 : 1.0; };
+
+  // 1) 原料层：产出
+  for (let i=0;i<S.cells.length;i++) {
+    const k = S.cells[i];
+    if (!k || k === 'road') continue;
+    const d = BUILDINGS[k];
+    if (!d || !d.raw) continue;
+    const mult = seasonalRawMult(k, season);
+    if (mult <= 0) { report.idle.push({ key:k, reason:'当季休耕' }); continue; }
+    for (const g in d.raw) {
+      const amt = d.raw[g] * mult * lvMul(i);
+      const got = addGoods(g, amt);
+      report.produced[g] = (report.produced[g]||0) + got;
+      report.flow += got;
+    }
+  }
+
+  // 2) 加工层：原料 → 成品（断料则停工）
+  // 公平分配：按"需求比例"切分原料，避免先到的加工坊独吞（如酒坊抢光粮食导致磨坊停工）
+  const crafters = [];
+  for (let i=0;i<S.cells.length;i++) {
+    const k = S.cells[i];
+    if (!k || k === 'road') continue;
+    const d = BUILDINGS[k];
+    if (d && d.craft) crafters.push(i);
+  }
+  // 计算每种原料的总需求
+  const demand = {};
+  for (const i of crafters) {
+    const req = BUILDINGS[S.cells[i]].craft.in || {};
+    for (const g in req) demand[g] = (demand[g]||0) + req[g];
+  }
+  // 按比例分配：可用量 = min(库存, 总需求) 全部投入，短缺时按需求比例削减
+  const alloc = {};
+  for (const g in Object.keys(demand)) {
+    const have = (S.goods[g]||0);
+    const ratio = Math.min(1, have / demand[g]);
+    alloc[g] = ratio;
+  }
+  for (const i of crafters) {
+    const k = S.cells[i];
+    const d = BUILDINGS[k];
+    const req = d.craft.in || {};
+    // 判断是否真的缺料（按比例分配后）
+    let short = null;
+    for (const g in req) {
+      const need = req[g] * alloc[g];
+      if ((S.goods[g]||0) < need) { short = g; break; }
+    }
+    if (short) {
+      report.idle.push({ key:k, reason:'缺少' + GOODS[short].name });
+      continue;
+    }
+    const scale = Math.min(1, alloc[Object.keys(req)[0]] || 1);
+    for (const g in req) takeGoods(g, Math.round(req[g] * scale));
+    for (const g in d.craft.out) {
+      const got = addGoods(g, d.craft.out[g] * lvMul(i) * scale);
+      report.crafted[g] = (report.crafted[g]||0) + got;
+      report.flow += got;
+    }
+  }
+
+  // 3) 流通层：售出成品换银两（受客流与税率影响）
+  const taxMul = TAX_LEVELS[S.tax || 3].mul;
+  for (let i=0;i<S.cells.length;i++) {
+    const k = S.cells[i];
+    if (!k || k === 'road') continue;
+    const d = BUILDINGS[k];
+    if (!d || !d.sell) continue;
+    for (const g in d.sell) {
+      const have = (S.goods[g]||0);
+      if (have <= 0) continue;
+      const qty = Math.min(have, d.sell[g]);
+      takeGoods(g, qty);
+      const income = Math.round(qty * GOODS[g].price * traffic * taxMul);
+      S.silver += income;
+      report.sold[g] = (report.sold[g]||0) + qty;
+      report.sold['silver'] = (report.sold['silver']||0) + income;
+    }
+  }
+
+  // 4) 消费层：消耗品换高额银两（客流决定成色）
+  for (let i=0;i<S.cells.length;i++) {
+    const k = S.cells[i];
+    if (!k || k === 'road') continue;
+    const d = BUILDINGS[k];
+    if (!d || !d.serve) continue;
+    const req = d.serve.in || {};
+    if (!hasGoods(req)) {
+      report.idle.push({ key:k, reason:'断货' });
+      continue;
+    }
+    for (const g in req) takeGoods(g, req[g]);
+    const base = d.serve.silver * traffic * taxMul * lvMul(i);
+    const income = Math.round(base);
+    S.silver += income;
+    report.served[k] = (report.served[k]||0) + income;
+    report.sold['silver'] = (report.sold['silver']||0) + income;
+  }
+
+  return report;
+}
+
+/* ---------- 产业链图谱（供 UI 展示） ---------- */
+const CHAIN_FLOW = [
+  { from:'农田', to:'磨坊', good:'grain',  label:'粮→粉' },
+  { from:'农田', to:'酒坊', good:'grain',  label:'粮→酒' },
+  { from:'伐木场', to:'炭窑', good:'timber', label:'木→炭' },
+  { from:'炭窑', to:'铁匠铺', good:'charcoal', label:'炭+砂→铁' },
+  { from:'陶土坑', to:'窑坊', good:'clay',   label:'土→陶' },
+  { from:'伐木场', to:'织坊', good:'timber', label:'木→布' },
+  { from:'菜园', to:'酒楼', good:'veggie', label:'菜' },
+  { from:'渔场', to:'酒楼', good:'fish',   label:'鱼' },
+  { from:'茶山', to:'茶馆', good:'tea',    label:'茶' },
+];
+
 const MONTH_MS = 25000; // 1游戏月 = 25秒
 let S = null;           // state
 let selectedBuild = null;
@@ -673,12 +1224,20 @@ function newState() {
   const cells = new Array(GRID_W*GRID_H).fill(null);
   // 初始布局：中心衙门 + 2农田 + 1民居
   const c = (x,y)=>y*GRID_W+x;
-  cells[c(3,4)] = 'yamen';
-  cells[c(2,4)] = 'farm';
-  cells[c(4,4)] = 'farm';
-  cells[c(3,3)] = 'house';
+  // 开局：一条横贯的主街 + 两侧民居农田（道路解锁建造权）
+  for (let x=1; x<=8; x++) cells[c(x,4)] = 'road';
+  cells[c(2,4)] = null;
+  cells[c(5,4)] = null;
+  cells[c(3,3)] = 'farm';
+  cells[c(6,3)] = 'farm';
+  cells[c(2,3)] = 'house';
+  cells[c(7,3)] = 'house';
+  cells[c(4,2)] = 'yamen';
+  cells[c(4,5)] = 'market';
+  cells[c(3,5)] = 'well';
   return {
     cells, lv:{}, silver:150, grain:60, pop:8, sat:60,
+    goods:{}, tax:3,
     year:1, month:1, level:0, gameOver:false,
     townName:'青瓦镇',
     // 隐藏线路：从镇长到龙椅
@@ -699,6 +1258,28 @@ function load() {
     if (!raw) return null;
     const st = JSON.parse(raw);
     if (!st || !st.cells) return null;
+    // v0.7 兼容：老存档 7x9 → 新 10x8 网格
+    if (st.cells.length !== GRID_W*GRID_H) {
+      const oldW = 7, oldH = 9;
+      const nc = new Array(GRID_W*GRID_H).fill(null);
+      const old = st.cells;
+      const scaleX = (GRID_W-1)/(oldW-1), scaleY = (GRID_H-1)/(oldH-1);
+      for (let oi=0; oi<old.length; oi++) {
+        if (!old[oi]) continue;
+        const ox = oi % oldW, oy = (oi/oldW)|0;
+        const nx = Math.round(ox*scaleX), ny = Math.round(oy*scaleY);
+        nc[ny*GRID_W+nx] = old[oi];
+      }
+      st.cells = nc;
+      st.lv = {};
+      st.migrated = true;
+    }
+    st.goods = st.goods || {};
+    st.tax = (st.tax === undefined || st.tax === null) ? 3 : st.tax;
+    // 补路：老存档没有道路，v0.7 需铺路才能建造
+    if (!st.cells.some(c => c === 'road')) {
+      for (let x=2; x<=7; x++) st.cells[4*GRID_W+x] = 'road';
+    }
     return st;
   } catch(e){ return null; }
 }
@@ -710,15 +1291,20 @@ function monthlyTick() {
   if (S.gameOver) return;
   const d = { silver:0, grain:0, pop:0 };
   const hasGranary = count('granary') > 0;
+  const season = currentSeason();
 
   // 等级产出 + 临路加成
   const syn = computeSynergies();
+  const tax = TAX_LEVELS[Math.max(0, Math.min(6, S.tax || 3))];
+  const traffic = trafficIndex();
+  const sc = sceneBonus();
   let capFromHouses = 0, grainFromFarms = 0, marketIncome = 0, workshopIncome = 0, roadBonus = 0;
-  const commTypes = ['market','inn','teahouse','cloth','workshop','carpentry','dock','winehouse','pawnshop','smithy','dyehouse','kiln','escort'];
+  const commTypes = ['market','inn','teahouse','cloth','workshop','carpentry','dock','winehouse','pawnshop','smithy','dyehouse','kiln','escort','restaurant','escrow'];
   for (let i=0;i<S.cells.length;i++) {
     const b = S.cells[i]; if (!b) continue;
     const lv = cellLv(i);
     if (b === 'house') capFromHouses += UPGRADEABLE.house[lv-1];
+    else if (b === 'courtyard') capFromHouses += 14;
     else if (b === 'farm') grainFromFarms += UPGRADEABLE.farm[lv-1];
     else if (b === 'market') marketIncome += UPGRADEABLE.market[lv-1];
     else if (b === 'workshop') workshopIncome += UPGRADEABLE.workshop[lv-1];
@@ -732,26 +1318,37 @@ function monthlyTick() {
     }
   }
 
-  // 粮食产出与消耗（含协同）
+  // 粮食产出与消耗（含协同）—— 冬季休耕已由产业链层处理，此处保留基础口粮
   d.grain += grainFromFarms + syn.grain;
   d.grain -= Math.ceil(S.pop * 0.5);
+
+  // 产业链结算（原料→加工→流通→消费）—— 建筑等级影响产量
+  const chain = runIndustryChain(season);
+  // 集市基础摊位费（流通层的保底收入，受税率/客流/景致影响）
+  let fixedIncome = marketIncome + syn.silver + workshopIncome
+    + count('dock')*50 + count('escort')*30 + count('escrow')*8;
+  fixedIncome = Math.round(fixedIncome * traffic * tax.mul);
+
   if (festivalMonths > 0) {
     let mult = 2;
-    if (count('temple') > 0) mult = 3;      // 城隍庙：节庆收益更高
-    if (count('stage') > 0) mult *= 1.5;    // 戏台：节庆收益+50%
-    marketIncome = Math.round(marketIncome * mult);
+    if (count('temple') > 0) mult = 3;
+    if (count('stage') > 0) mult *= 1.5;
+    fixedIncome = Math.round(fixedIncome * mult);
   }
-  d.silver += marketIncome + syn.silver + workshopIncome
-    + count('teahouse')*4 + count('inn')*18
-    + count('cloth')*30 + count('carpentry')*15 + count('dock')*50
-    + count('winehouse')*22 + count('pawnshop')*28 + count('smithy')*20
-    + count('dyehouse')*22 + count('kiln')*35 + count('escort')*30
-    + roadBonus + Math.floor(S.pop*0.2);
+  d.silver += fixedIncome + roadBonus + Math.floor(S.pop*0.2);
+  d.silver += (chain.sold['silver'] || 0);
 
-  // 人口迁移：粮足且满意则迁入
+  // 景致加成：满意度基线提升
+  const sceneryBonus = sc.bonus;
+
+  // 人口迁移：粮足且满意则迁入（税率影响迁入意愿）
   const capacity = capFromHouses + 2;
-  if (d.grain >= 0 && S.sat >= 50 && S.pop < capacity) d.pop = Math.min(2, capacity - S.pop);
+  const taxPopMod = tax.pop;
+  if (d.grain >= 0 && S.sat >= 50 && S.pop < capacity) {
+    d.pop = Math.min(2 + taxPopMod, capacity - S.pop);
+  }
   if (S.sat < 30) d.pop = -1;
+  if (taxPopMod < 0 && d.pop > 0) d.pop = Math.max(0, d.pop + taxPopMod);
 
   // 应用
   S.silver += d.silver;
@@ -766,10 +1363,14 @@ function monthlyTick() {
     toast('饥荒！粮食见底，居民逃离（人口-3，满意度-12）', 'bad');
   }
 
-  // 满意度自然回归（民生设施影响基线 + 协同效益）
+  // 满意度自然回归（民生设施 + 协同 + 景致 + 税率）
   const baseSat = 50 + count('well')*5 + count('teahouse')*10 + count('academy')*15 + count('stage')*8
-    + count('archway')*12 + count('drumtower')*8;
-  S.sat = Math.max(0, Math.min(100, S.sat + Math.sign(baseSat - S.sat) * 2 + syn.sat));
+    + count('archway')*12 + count('drumtower')*8
+    + Math.min(20, sceneScore()*0.5 + sceneryBonus);   // 景致提升基线
+  S.sat = Math.max(0, Math.min(100, S.sat + Math.sign(baseSat - S.sat) * 2 + syn.sat + tax.sat));
+
+  // 记录产业链状态供 UI 展示
+  S.lastChain = { idle: chain.idle.slice(0,8), produced: chain.produced, sold: chain.sold, traffic: Math.round(traffic*100)/100, season: season.key };
 
   /* ---------- 隐藏线路：龙椅之路 ---------- */
   if (!S.emperor) {
@@ -835,6 +1436,7 @@ function monthlyTick() {
   // 时间推进
   S.month++;
   if (S.month > 12) { S.month = 1; S.year++; }
+  applySeasonClass();
   if (festivalMonths > 0) { festivalMonths--; if (festivalMonths===0) document.getElementById('festival-banner').style.display='none'; }
 
   // 城镇升级
@@ -1072,11 +1674,25 @@ function tryPlace(idx, key) {
   const def = BUILDINGS[key];
   if (def.unlock > S.level) { toast(`${LEVELS[def.unlock].name}解锁后才能建造`, 'bad'); return false; }
   if (def.unique && count(key) > 0) { toast('该建筑只能建一座', 'bad'); return false; }
-  if (S.cells[idx]) { toast('这块地已经有建筑了', 'bad'); return false; }
+  // 多格占地校验
+  const bad = canPlaceAt(idx, key);
+  if (bad) { toast(bad + '！', 'bad'); return false; }
+  // 道路可达性：必须先铺路才能建（基建规划核心化）
+  if (key !== 'road') {
+    const [w,h] = bldgSize(key);
+    const x = idx % GRID_W, y = (idx/GRID_W)|0;
+    let okRoad = false;
+    for (let dy=0; dy<h && !okRoad; dy++) for (let dx=0; dx<w; dx++) {
+      if (isReachable((y+dy)*GRID_W + (x+dx))) { okRoad = true; break; }
+    }
+    if (!okRoad) { toast('此地未通路——请先铺设道路', 'bad'); return false; }
+  }
   if (S.silver < def.cost) { toast('银两不足！', 'bad'); return false; }
   S.silver -= def.cost;
   S.cells[idx] = key;
-  if (key !== 'road' && buildingSynergyDesc(key).length) toast(`建造了${def.name}（有协同效益，摆对位置更划算）`, 'good');
+  const [w,h] = bldgSize(key);
+  if (w>1 || h>1) toast(`建造了${def.name}（占地${w}×${h}）`, 'good');
+  else if (key !== 'road' && buildingSynergyDesc(key).length) toast(`建造了${def.name}（有协同效益，摆对位置更划算）`, 'good');
   else toast(`建造了${def.name}`, 'good');
   updateUI(null);
   save();
@@ -1122,11 +1738,12 @@ function handleCell(idx) {
   if (mode === 'demolish') {
     if (!cellB) { toast('这里没有建筑'); return; }
     if (cellB === 'yamen') { toast('衙门是全镇根基，不可拆除！', 'bad'); return; }
-    const lv = cellLv(idx);
+    const anchor = anchorOf(idx);
+    const lv = cellLv(anchor);
     const invested = BUILDINGS[cellB].cost + (UPGRADEABLE[cellB] ? (lv-1) * upgradeCost(cellB, lv-1) : 0);
     const refund = Math.floor(invested * 0.3);
-    S.cells[idx] = null;
-    if (S.lv) delete S.lv[idx];
+    // 清除整块占地
+    for (const fi of footprint(anchor)) { S.cells[fi] = null; if (S.lv) delete S.lv[fi]; }
     S.silver += refund;
     toast(`拆除${BUILDINGS[cellB].name}，返还 💰${refund}`, 'good');
     updateUI(null); save();
@@ -1136,19 +1753,30 @@ function handleCell(idx) {
     if (moveSrc < 0) {
       if (!cellB) { toast('先点击要移动的建筑'); return; }
       if (cellB === 'yamen') { toast('衙门不可移动', 'bad'); return; }
-      moveSrc = idx;
+      moveSrc = anchorOf(idx);
       toast(`已选中${BUILDINGS[cellB].name}，点击空地放置（${cellB==='road'?'道路免费':'花费 💰10'}）`, 'good');
       renderGrid();
       return;
     }
     if (idx === moveSrc) { moveSrc = -1; renderGrid(); toast('取消移动'); return; }
-    if (cellB) { toast('目标位置已有建筑', 'bad'); return; }
-    const cost = S.cells[moveSrc] === 'road' ? 0 : 10;
+    const mvKey = S.cells[moveSrc];
+    const bad = canPlaceAt(idx, mvKey);
+    if (bad) { toast(bad + '！', 'bad'); return; }
+    if (mvKey !== 'road') {
+      const [w,h] = bldgSize(mvKey);
+      const x = idx % GRID_W, y = (idx/GRID_W)|0;
+      let okRoad = false;
+      for (let dy=0; dy<h && !okRoad; dy++) for (let dx=0; dx<w; dx++) {
+        if (isReachable((y+dy)*GRID_W + (x+dx))) { okRoad = true; break; }
+      }
+      if (!okRoad) { toast('目的地未通路——请先铺设道路', 'bad'); return; }
+    }
+    const cost = mvKey === 'road' ? 0 : 10;
     if (S.silver < cost) { toast(`银两不足（移动需 ${cost} 两）`, 'bad'); return; }
     S.silver -= cost;
-    S.cells[idx] = S.cells[moveSrc];
+    for (const fi of footprint(moveSrc)) S.cells[fi] = null;
+    S.cells[idx] = mvKey;
     if (S.lv && S.lv[moveSrc]) { S.lv[idx] = S.lv[moveSrc]; delete S.lv[moveSrc]; }
-    S.cells[moveSrc] = null;
     moveSrc = -1;
     toast(cost ? '搬迁完成（💰10）' : '道路已调整', 'good');
     updateUI(null); save();
@@ -1194,22 +1822,39 @@ function setDropHl(idx) {
 function beginDrag(type, fromIdx, cx, cy) {
   drag = { type, fromIdx };
   ghostFor(type); ghostMove(cx, cy);
-  if (fromIdx >= 0) { S.cells[fromIdx] = null; renderGrid(); } // 从地图上拿起
+  if (fromIdx >= 0) { for (const fi of footprint(fromIdx)) S.cells[fi] = null; renderGrid(); } // 从地图上拿起
 }
 function abortDrag() {
   if (!drag) return;
   if (drag.fromIdx >= 0) { S.cells[drag.fromIdx] = drag.type; }
   drag = null; ghostHide(); setDropHl(-1); renderGrid();
 }
+/* 找到某格所属建筑的锚点（多格建筑） */
+function anchorOf(idx) {
+  if (S.cells[idx]) {
+    const x = idx % GRID_W, y = (idx/GRID_W)|0;
+    for (let i=0; i<S.cells.length; i++) {
+      if (!S.cells[i]) continue;
+      const [w,h] = bldgSize(S.cells[i]);
+      if (w===1&&h===1) continue;
+      const ax = i % GRID_W, ay = (i/GRID_W)|0;
+      if (x>=ax && x<ax+w && y>=ay && y<ay+h) return i;
+    }
+    return idx;
+  }
+  return idx;
+}
 function finishDrag(cx, cy) {
   const g = drag; drag = null;
   ghostHide(); setDropHl(-1);
   const idx = cellFromPoint(cx, cy);
   if (g.fromIdx >= 0) {
-    if (idx >= 0 && idx !== g.fromIdx && !S.cells[idx]) {
+    const okTarget = idx >= 0 && idx !== g.fromIdx && !canPlaceAt(idx, g.type);
+    if (okTarget) {
       const cost = g.type === 'road' ? 0 : 10;
       if (S.silver < cost) { toast('银两不足（移动需10两）', 'bad'); S.cells[g.fromIdx] = g.type; renderGrid(); return; }
       S.silver -= cost;
+      for (const fi of footprint(g.fromIdx)) S.cells[fi] = null;
       S.cells[idx] = g.type;
       if (S.lv && S.lv[g.fromIdx]) { S.lv[idx] = S.lv[g.fromIdx]; delete S.lv[g.fromIdx]; }
       toast(cost ? '搬迁完成（💰10）' : '道路已调整', 'good');
@@ -1221,8 +1866,7 @@ function finishDrag(cx, cy) {
     }
     updateUI(null); save();
   } else {
-    if (idx >= 0 && !S.cells[idx]) tryPlace(idx, g.type);
-    else if (idx >= 0) toast('这块地已有建筑', 'bad');
+    if (idx >= 0) tryPlace(idx, g.type);
     else toast('取消放置');
     renderBuildBar(); renderGrid();
   }
@@ -1288,9 +1932,14 @@ function drawTerrain() {
   const CW = GRID_W * 16, CH = GRID_H * 16;
   if (cv.width !== CW || cv.height !== CH) { cv.width = CW; cv.height = CH; }
   const ctx = cv.getContext('2d');
-  // 草地色阶（由暗到亮），噪声取值映射成大块有机斑块
-  const GRASS = ['#4a6838', '#50703e', '#567844', '#5d7f4a', '#648750'];
-  const DIRT  = ['#c2a172', '#b08e5f', '#d3b488', '#bfa377'];
+  const season = currentSeason();
+  // 草地色阶随季节变化（春嫩绿 / 夏浓绿 / 秋枯黄 / 冬灰白）
+  const GRASS = season.grass;
+  const DIRT  = season.key === 'winter'
+    ? ['#9a958c', '#8b877f', '#a8a39a', '#96918a']
+    : season.key === 'autumn'
+      ? ['#b09a6a', '#9d8859', '#c1ab7c', '#a89465']
+      : ['#c2a172', '#b08e5f', '#d3b488', '#bfa377'];
   for (let cy = 0; cy < GRID_H; cy++) for (let cx = 0; cx < GRID_W; cx++) {
     const idx = cy * GRID_W + cx;
     const b = S.cells[idx];
@@ -1371,48 +2020,265 @@ function drawTerrain() {
 
 function renderGrid() {
   const g = document.getElementById('grid');
-  g.innerHTML = '';
+  const bl = document.getElementById('bldgs');
+  g.innerHTML = ''; bl.innerHTML = '';
+  const cellW = 100/GRID_W, cellH = 100/GRID_H;
   S.cells.forEach((b, i) => {
     const cell = document.createElement('div');
     let cls = 'cell';
-    if (b === 'road') cls += ' road';
     if (mode === 'move' && i === moveSrc) cls += ' move-src';
     if (mode === 'demolish' && b && b !== 'yamen') cls += ' demolish-hl';
+    // 道路可达性提示：选中建筑时，未被道路覆盖的格子变暗
+    if (selectedBuild && selectedBuild !== 'road' && !b && !isReachable(i)) cls += ' unreachable';
     cell.className = cls;
-    if (b && b !== 'road') {
-      if (BUILDINGS[b].img) {
-        const img = document.createElement('img');
-        img.src = BUILDINGS[b].img;
-        img.alt = BUILDINGS[b].name;
-        cell.appendChild(img);
-      } else {
-        const em = document.createElement('span');
-        em.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;pointer-events:none;';
-        em.textContent = BUILDINGS[b].emoji;
-        cell.appendChild(em);
-      }
-      const tag = document.createElement('span');
-      tag.className = 'lvl-tag';
-      tag.textContent = BUILDINGS[b].name + (UPGRADEABLE[b] && cellLv(i) > 1 ? ' Lv' + cellLv(i) : '');
-      cell.appendChild(tag);
-      if (UPGRADEABLE[b] && cellLv(i) > 1) {
-        const pips = document.createElement('span');
-        pips.className = 'lv-pips';
-        pips.textContent = '●'.repeat(cellLv(i));
-        cell.appendChild(pips);
-      }
-    }
     cell.addEventListener('pointerdown', (e) => {
       if (drag) return;
       pending = { idx: i, x: e.clientX, y: e.clientY, type: S.cells[i] };
     });
     g.appendChild(cell);
   });
+
+  // 建筑渲染到独立层（支持多格占地）
+  for (let i=0; i<S.cells.length; i++) {
+    const b = S.cells[i];
+    if (!b || b === 'road') continue;
+    const [w,h] = bldgSize(b);
+    const x = i % GRID_W, y = (i/GRID_W)|0;
+    const def = BUILDINGS[b];
+    const el = document.createElement('div');
+    el.className = 'bldg';
+    el.style.left = (x*cellW) + '%';
+    el.style.top = (y*cellH) + '%';
+    el.style.width = (w*cellW) + '%';
+    el.style.height = (h*cellH) + '%';
+    if (def.img) {
+      const img = document.createElement('img');
+      img.src = def.img; img.alt = def.name;
+      el.appendChild(img);
+    } else {
+      const em = document.createElement('span');
+      // emoji 尺寸随占地大小缩放，多格建筑更大气
+      em.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:' +
+        (w>1||h>1 ? 44 : 30) + 'px;pointer-events:none;';
+      em.textContent = def.emoji;
+      el.appendChild(em);
+    }
+    // 冬季屋顶积雪
+    if (b !== 'road') {
+      const snow = document.createElement('span');
+      snow.className = 'snowcap';
+      el.appendChild(snow);
+    }
+    const tag = document.createElement('span');
+    tag.className = 'lvl-tag';
+    tag.textContent = def.name + (UPGRADEABLE[b] && cellLv(i) > 1 ? ' Lv' + cellLv(i) : '');
+    el.appendChild(tag);
+    if (UPGRADEABLE[b] && cellLv(i) > 1) {
+      const pips = document.createElement('span');
+      pips.className = 'lv-pips';
+      pips.textContent = '●'.repeat(cellLv(i));
+      el.appendChild(pips);
+    }
+    bl.appendChild(el);
+  }
   drawTerrain();
+  updateSeasonPanels();
+}
+
+/* ---------- 季节样式类 ---------- */
+function applySeasonClass() {
+  const s = currentSeason();
+  document.body.classList.remove('season-spring','season-summer','season-autumn','season-winter');
+  document.body.classList.add('season-' + s.key);
+  const chip = document.getElementById('season-chip');
+  if (chip) { chip.textContent = s.name; chip.style.color = s.key==='winter' ? '#bcd8ff' : s.key==='autumn' ? '#f0c060' : s.key==='summer' ? '#8fe0a0' : '#f0a0c0'; }
 }
 
 function barracksAvailable() {
   return S.level >= 3 && (S.prestige||0) >= 50 && S.sat >= 70;
+}
+
+
+/* =========================================================
+ * v0.7 侧栏面板：建造分类 / 税率 / 产业链 / 四季
+ * ========================================================= */
+let buildCat = '居住';
+const BUILD_CATS = ['居住','农桑','工坊','商贸','民生','园圃','军务','基建'];
+
+/* ---------- 建造分类标签 ---------- */
+function renderCatTabs() {
+  const box = document.getElementById('cat-tabs');
+  if (!box) return;
+  box.innerHTML = '';
+  for (const c of BUILD_CATS) {
+    const b = document.createElement('button');
+    b.className = 'ctab' + (c === buildCat ? ' on' : '');
+    b.textContent = c;
+    b.onclick = () => { buildCat = c; renderCatTabs(); renderBuildBar(); };
+    box.appendChild(b);
+  }
+}
+
+/* ---------- 建造栏：按分类过滤 ---------- */
+function renderBuildBar() {
+  const list = document.getElementById('build-list');
+  if (!list) return;
+  list.innerHTML = '';
+  Object.entries(BUILDINGS).forEach(([key, def]) => {
+    if (def.hidden && !barracksAvailable() && count('barracks') === 0) return;
+    if ((def.cat || '其他') !== buildCat) return;
+    const card = document.createElement('div');
+    const locked = def.unlock > S.level;
+    card.className = 'bcard' + (locked ? ' locked' : '') + (selectedBuild === key ? ' sel' : '');
+    const icon = def.img ? `<img src="${def.img}" alt="${def.name}">` : `<div style="font-size:22px;line-height:34px">${def.emoji||'⬛'}</div>`;
+    const szTxt = def.sz ? `<div class="block">${def.sz[0]}×${def.sz[1]}</div>` : '';
+    card.innerHTML = `${icon}<div class="bname">${def.name}</div>` +
+      (locked ? `<div class="block">🔒${LEVELS[def.unlock].name}</div>` : `<div class="bcost">💰${def.cost}</div>`) + szTxt;
+    card.addEventListener('pointerdown', (e) => {
+      if (locked) return;
+      pendingCard = { key, x: e.clientX, y: e.clientY };
+    });
+    list.appendChild(card);
+  });
+  renderCatTabs();
+}
+
+/* ---------- 税率面板 ---------- */
+function renderTaxPanel() {
+  const sl = document.getElementById('tax-slider');
+  if (!sl) return;
+  const lv = Math.max(0, Math.min(6, S.tax || 3));
+  sl.value = lv;
+  const t = TAX_LEVELS[lv];
+  document.getElementById('tax-val').textContent = t.name + '税';
+  document.getElementById('tax-note').textContent = t.note;
+  const traffic = trafficIndex();
+  const base = 100;
+  const after = Math.round(base * t.mul * traffic);
+  document.getElementById('tax-flow').innerHTML =
+    `同样规模的商税收入：<br>基准 <b>${base} 两</b> → 现为 <b>${after} 两</b><br>` +
+    `<span style="opacity:.8">（客流指数 ${traffic.toFixed(2)}，景致 ${sceneScore()} 分${sc.bonus>0?' +组合'+sc.bonus:''}）</span>`;
+}
+
+/* ---------- 产业面板 ---------- */
+function renderChainPanel() {
+  const grid = document.getElementById('goods-grid');
+  if (!grid) return;
+  grid.innerHTML = '';
+  const keys = Object.keys(GOODS);
+  for (const g of keys) {
+    const have = (S.goods && S.goods[g]) || 0;
+    const el = document.createElement('div');
+    el.className = 'gitem';
+    el.innerHTML = `<span class="gn">${GOODS[g].icon} ${GOODS[g].name}<span class="gsub">价${GOODS[g].price}</span></span>` +
+      `<span class="gv${have<=0?' zero':''}">${have}</span>`;
+    grid.appendChild(el);
+  }
+  // 产业链状态
+  const st = document.getElementById('chain-status');
+  st.innerHTML = '';
+  const idleMap = {};
+  if (S.lastChain && S.lastChain.idle) for (const it of S.lastChain.idle) idleMap[it.key] = it.reason;
+  const lines = [];
+  // 原料层
+  for (const k of ['farm','field','fishpond','timberyard','claypit','teahill']) {
+    const n = count(k);
+    if (!n) continue;
+    const reason = idleMap[k];
+    lines.push(`<div>🌾 <b>${BUILDINGS[k].name}</b> ×${n} → ${reason ? '<span class="idle">'+reason+'</span>' : '<span class="ok">正常产出</span>'}</div>`);
+  }
+  // 加工层
+  for (const k of ['mill','winery','charcoal','smithy','kiln','weaver']) {
+    const n = count(k);
+    if (!n) continue;
+    const reason = idleMap[k];
+    lines.push(`<div>⚒️ <b>${BUILDINGS[k].name}</b> ×${n} → ${reason ? '<span class="warn">'+reason+'，停工</span>' : '<span class="ok">运转中</span>'}</div>`);
+  }
+  // 消费层
+  for (const k of ['inn','teahouse','winehouse','restaurant']) {
+    const n = count(k);
+    if (!n) continue;
+    const reason = idleMap[k];
+    lines.push(`<div>🍜 <b>${BUILDINGS[k].name}</b> ×${n} → ${reason ? '<span class="warn">'+reason+'，门可罗雀</span>' : '<span class="ok">生意兴隆</span>'}</div>`);
+  }
+  if (!lines.length) lines.push('<div style="opacity:.7">尚无产业链设施。先建农田与磨坊，再办酒楼。</div>');
+  st.innerHTML = `<div class="chain-line">${lines.join('')}</div>`;
+
+  // 本镇产线
+  const fc = document.getElementById('flow-chain');
+  const used = CHAIN_FLOW.filter(f => count(f.from) > 0 || count(f.to) > 0);
+  if (!used.length) { fc.innerHTML = '<span style="opacity:.7">本镇尚无成型的产业链。</span>'; return; }
+  fc.innerHTML = used.map(f => {
+    const hasFrom = count(f.from) > 0, hasTo = count(f.to) > 0;
+    const stock = (S.goods && S.goods[f.good]) || 0;
+    const arrow = hasFrom && hasTo ? '→' : '…';
+    return `<div><span class="step">${f.from}</span> ${arrow} <span class="step">${f.to}</span> <span style="opacity:.65">${f.label}</span> · 存${stock}</div>`;
+  }).join('');
+}
+
+/* ---------- 四季面板 ---------- */
+function renderSeasonPanel() {
+  const note = document.getElementById('season-note');
+  if (!note) return;
+  const s = currentSeason();
+  const traffic = trafficIndex();
+  note.innerHTML = `<b style="color:var(--gold)">${s.name}·${S.month}月</b> — ${s.desc}<br>` +
+    `<span style="opacity:.85">客流指数 <b>${traffic.toFixed(2)}</b>　景致 <b>${sceneScore()}</b> 分</span>`;
+  const list = document.getElementById('scenery-list');
+  list.innerHTML = '';
+  const sceneTypes = Object.keys(BUILDINGS).filter(k => BUILDINGS[k].scene);
+  if (!sceneTypes.length) { list.innerHTML = '<div style="grid-column:1/-1;font-size:10px;opacity:.7">尚未辟园。桃林竹石，皆可点缀。</div>'; return; }
+  for (const k of sceneTypes) {
+    const d = BUILDINGS[k];
+    const n = count(k);
+    const el = document.createElement('div');
+    el.className = 'sc-item';
+    el.innerHTML = `<div class="sci">${d.emoji}</div><div class="scn">${d.name}</div><div class="scv">×${n}${n?` (+${d.scene*n})`:''}</div>`;
+    list.appendChild(el);
+  }
+  const sc = sceneBonus();
+  if (sc.notes.length) {
+    const el = document.createElement('div');
+    el.className = 'sc-item';
+    el.style.gridColumn = '1/-1';
+    el.innerHTML = `<div class="scv" style="margin-top:4px">景致组合：${sc.notes.join('、')} (+${sc.bonus})</div>`;
+    list.appendChild(el);
+  }
+}
+
+function updateSeasonPanels() {
+  renderTaxPanel();
+  renderChainPanel();
+  renderSeasonPanel();
+}
+
+/* ---------- 侧栏切换 ---------- */
+function initSideTabs() {
+  document.querySelectorAll('.stab').forEach(b => {
+    b.onclick = () => {
+      document.querySelectorAll('.stab').forEach(x => x.classList.remove('on'));
+      b.classList.add('on');
+      document.querySelectorAll('.side-pane').forEach(p => p.classList.remove('on'));
+      const pane = document.getElementById('pane-' + b.dataset.pane);
+      if (pane) pane.classList.add('on');
+      if (b.dataset.pane === 'tax') renderTaxPanel();
+      if (b.dataset.pane === 'chain') renderChainPanel();
+      if (b.dataset.pane === 'season') renderSeasonPanel();
+    };
+  });
+  // 税率滑杆
+  const sl = document.getElementById('tax-slider');
+  if (sl) {
+    sl.addEventListener('input', () => {
+      S.tax = parseInt(sl.value, 10);
+      renderTaxPanel();
+      save();
+    });
+    sl.addEventListener('change', () => {
+      const t = TAX_LEVELS[S.tax];
+      toast(`税率调整为「${t.name}」`, 'good');
+    });
+  }
 }
 
 function renderBuildBar() {
@@ -1472,6 +2338,10 @@ function updateUI(deltas) {
   document.getElementById('btn-coup').style.display =
     (count('barracks') > 0 && (S.troops||0) >= 30 && !S.emperor) ? '' : 'none';
   renderGrid(); renderBuildBar();
+  // v0.7 侧栏面板刷新
+  updateSeasonPanels();
+  const sc = document.getElementById('r-sat');
+  if (sc) sc.textContent = Math.round(S.sat);
 }
 
 let toastTimer = null;
@@ -1520,6 +2390,65 @@ function offlineReward() {
     } },
   ]);
 }
+
+
+/* =========================================================
+ * 季节粒子系统：春花瓣 / 夏萤火 / 秋落叶 / 冬雪花
+ * ========================================================= */
+const particles = [];
+let lastFx = 0;
+const FX_KIND = {
+  spring: { color:['#f7c6d8','#f2a8c4','#fff0f4'], n:14, vy:[0.15,0.4], vx:[-0.25,0.25], size:2, glow:false },
+  summer: { color:['#d8f060','#e8f880'], n:8,  vy:[-0.12,0.05], vx:[-0.18,0.18], size:1, glow:true },
+  autumn: { color:['#d89040','#c06828','#e0b060'], n:12, vy:[0.2,0.5], vx:[-0.3,0.3], size:2, glow:false },
+  winter: { color:['#e8f0ff','#ffffff','#c8d8f0'], n:20, vy:[0.35,0.7], vx:[-0.15,0.15], size:2, glow:false },
+};
+function initParticles() {
+  particles.length = 0;
+  const kind = FX_KIND[currentSeason().key];
+  for (let i=0; i<kind.n; i++) {
+    particles.push({
+      x: Math.random()*100, y: Math.random()*100,
+      vx: kind.vx[0] + Math.random()*(kind.vx[1]-kind.vx[0]),
+      vy: kind.vy[0] + Math.random()*(kind.vy[1]-kind.vy[0]),
+      c: kind.color[(Math.random()*kind.color.length)|0],
+      s: kind.size, ph: Math.random()*Math.PI*2,
+    });
+  }
+}
+function stepParticles(dt) {
+  const cv = document.getElementById('fx');
+  if (!cv) return;
+  const CW = GRID_W*16, CH = GRID_H*16;
+  if (cv.width !== CW || cv.height !== CH) { cv.width = CW; cv.height = CH; }
+  const ctx = cv.getContext('2d');
+  ctx.clearRect(0, 0, CW, CH);
+  const kind = FX_KIND[currentSeason().key];
+  for (const p of particles) {
+    p.ph += 0.05;
+    p.x += p.vx * dt;
+    p.y += p.vy * dt;
+    if (p.y > 102) { p.y = -3; p.x = Math.random()*100; }
+    if (p.x < -3) p.x = 103; if (p.x > 103) p.x = -3;
+    const px = (p.x/100)*CW, py = (p.y/100)*CH;
+    if (kind.glow) {
+      const a = 0.35 + Math.abs(Math.sin(p.ph))*0.65;
+      ctx.fillStyle = p.c; ctx.globalAlpha = a;
+      ctx.fillRect(px, py, p.s, p.s);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.fillStyle = p.c;
+      ctx.fillRect(px | 0, py | 0, p.s, p.s);
+    }
+  }
+}
+setInterval(() => {
+  if (paused || !S) return;
+  const now = Date.now();
+  if (now - lastFx < 120) return;
+  lastFx = now;
+  stepParticles(1);
+}, 130);
 
 /* ---------- 小人日常（像素小人 12x16 大头娃娃，带轮廓/朝向/摆臂，两帧走路动画） ---------- */
 const walkers = [];
@@ -1602,7 +2531,15 @@ function drawPerson(cv, role, frame, dir) {
   ctx.fillStyle = PP_OUT;
   for (const [x, y] of marks) ctx.fillRect(x, y, 1, 1);
 }
-function walkerTargetCount() { return Math.max(3, Math.min(12, Math.floor((S.pop || 8) / 5))); }
+/* 街上人数按人口分层：人口越多上街的越多，但有上限（写实比例）
+ * 设定：上街人数 ≈ 人口/6，且不超过建筑数×1.2，避免"一栋民居挤十个人" */
+function walkerTargetCount() {
+  const pop = S.pop || 8;
+  const houses = count('house') + count('courtyard');
+  const byPop = Math.round(pop / 6);
+  const byHouse = Math.ceil(houses * 1.2);
+  return Math.max(2, Math.min(14, Math.min(byPop, byHouse)));
+}
 function newWalkerRole() {
   const keys = Object.keys(PPEOPLE);
   return keys[(Math.random() * keys.length) | 0];
@@ -1628,13 +2565,19 @@ function placeWalker(w) {
   w.el.style.top = ((w.y + 0.5) / GRID_H * 100) + '%';
 }
 function pickWalkTarget(w) {
-  const cands = [];
+  // 优先走向有人的建筑（民居/宅院权重最高），其次铺子与作坊，最后道路
+  const weighted = [];
   for (let i = 0; i < S.cells.length; i++) {
     const b = S.cells[i];
-    if (b && b !== 'yamen') cands.push(i);   // 往建筑或路上溜达
+    if (!b || b === 'yamen') continue;
+    if (b === 'road') { weighted.push(i); continue; }
+    if (b === 'house' || b === 'courtyard') { weighted.push(i, i, i); continue; }   // 住宅人最多
+    const def = BUILDINGS[b];
+    if (def && (def.serve || def.sell || def.raw)) { weighted.push(i, i); continue; }
+    weighted.push(i);
   }
-  if (!cands.length) return;
-  const t = cands[(Math.random() * cands.length) | 0];
+  if (!weighted.length) return;
+  const t = weighted[(Math.random() * weighted.length) | 0];
   w.tx = t % GRID_W; w.ty = (t / GRID_W) | 0;
 }
 function stepWalkers() {
@@ -1828,11 +2771,15 @@ if (saved) {
   ]);
 } else {
   start(true);
-  showInfo('上任伊始 👨‍💼', `恭喜你就任${S.townName||'青瓦镇'}镇长！<br><br>眼下镇上只有一座衙门、两块田和一户人家。你的任务：发展经济、安抚民心，把它建成繁华府城。<br><br><b>玩法提示</b><br>· 把建筑卡<b>拖到地图上</b>即可建造，点已建建筑可升级<br>· 铺<b>道路</b>：百姓沿路出行，商铺临路增收<br>· 集市建在民居旁、粮仓挨着农田有协同加成<br>· 满意度低于 20 民心动荡，粮食见底闹饥荒`, [
+  showInfo('上任伊始 👨‍💼', `恭喜你就任${S.townName||'青瓦镇'}镇长！<br><br>青瓦镇不过一条主街、几亩薄田。你的任务：拓路引流、兴业造产，把它建成繁华府城。<br><br><b>三条新规矩</b><br>· <b>先铺路才能建</b>——道路四周一格内方可营建，路面就是你的规划线<br>· <b>成链才生财</b>——农田出粮、磨坊出粉、酒肆收银，断了一环整条线都停<br>· <b>税率你自定</b>——右侧【税率】滑杆可调七档，重税伤民心，轻税亏国库<br><br>满意度低于 20 民心动荡，粮食见底闹饥荒，冬季农田休耕全靠存粮度日`, [
     { label:'走马上任！', fn: () => { closeInfo(); save(); } },
   ]);
   save();
 }
+applySeasonClass();
+initParticles();
+initSideTabs();
+updateSeasonPanels();
 loop();
 </script>
 </body>
