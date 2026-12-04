@@ -34,18 +34,36 @@
 
   /* ===== 地图 ===== */
   #map-wrap { flex: 1; display: flex; align-items: center; justify-content: center; padding: 6px; overflow: hidden; position: relative; }
-  #grid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; width: 100%; max-height: 100%; aspect-ratio: 7/9; }
-  .cell { background: #4e6b3a; border-radius: 3px; position: relative; cursor: pointer; box-shadow: inset 0 0 0 1px rgba(0,0,0,.15); }
-  .cell:nth-child(2n) { background: #55733f; }
-  .cell.empty-hl { outline: 2px dashed rgba(240,192,64,.7); outline-offset: -2px; }
+  #grid-wrap { position: relative; width: 100%; max-height: 100%; aspect-ratio: 7/9; border-radius: 14px; overflow: hidden;
+    background:
+      radial-gradient(circle at 18% 22%, #5c7c46 0 9%, rgba(92,124,70,0) 10%),
+      radial-gradient(circle at 74% 30%, #5c7c46 0 7%, rgba(92,124,70,0) 8%),
+      radial-gradient(circle at 30% 68%, #5c7c46 0 8%, rgba(92,124,70,0) 9%),
+      radial-gradient(circle at 82% 78%, #587544 0 10%, rgba(88,117,68,0) 11%),
+      radial-gradient(circle at 55% 12%, #587544 0 6%, rgba(88,117,68,0) 7%),
+      linear-gradient(160deg, #547441 0%, #4e6b3a 60%, #486335 100%);
+    box-shadow: inset 0 0 24px rgba(0,0,0,.25); }
+  #grid { display: grid; grid-template-columns: repeat(7, 1fr); grid-template-rows: repeat(9, 1fr); gap: 2px; width: 100%; height: 100%; touch-action: none; }
+  .cell { background: transparent; border-radius: 4px; position: relative; cursor: pointer; }
+  .cell.road { background: linear-gradient(135deg, #d3bd93, #b9a173); box-shadow: inset 0 1px 0 rgba(255,255,255,.25), inset 0 0 2px rgba(0,0,0,.18); }
+  .cell.drop-ok { outline: 2px solid var(--green); outline-offset: -2px; background: rgba(255,255,255,.1); }
   .cell img { position: absolute; inset: 4%; width: 92%; height: 92%; object-fit: contain; image-rendering: pixelated; pointer-events: none; filter: drop-shadow(0 3px 2px rgba(0,0,0,.3)); }
-  .cell .lvl-tag { position: absolute; bottom: 2px; right: 3px; font-size: 8px; background: rgba(0,0,0,.5); padding: 0 3px; border-radius: 3px; color: #ffe; }
+  .cell .lvl-tag { position: absolute; bottom: 2px; right: 3px; font-size: 8px; background: rgba(0,0,0,.5); padding: 0 3px; border-radius: 3px; color: #ffe; pointer-events: none; }
+  .cell .lv-pips { position: absolute; bottom: 2px; left: 3px; font-size: 8px; color: var(--gold); pointer-events: none; text-shadow: 0 1px 1px #000; }
+  #walkers { position: absolute; inset: 0; pointer-events: none; z-index: 3; }
+  .walker { position: absolute; width: 9%; height: 7%; margin-left: -4.5%; margin-top: -3.5%; display: flex; align-items: center; justify-content: center;
+    font-size: min(4.2vw, 17px); transition: left .85s linear, top .85s linear, opacity .3s; pointer-events: none;
+    filter: drop-shadow(0 2px 1px rgba(0,0,0,.35)); }
+  #drag-ghost { position: fixed; z-index: 60; pointer-events: none; display: none; filter: drop-shadow(0 5px 4px rgba(0,0,0,.45)); }
+  #drag-ghost img { width: 44px; height: 44px; object-fit: contain; image-rendering: pixelated; }
+  #drag-ghost span { font-size: 34px; line-height: 44px; }
   #map-tip { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,.75); padding: 5px 14px; border-radius: 14px; font-size: 12px; white-space: nowrap; display: none; z-index: 4; }
 
   /* ===== 底部建造栏 ===== */
   #buildbar { background: var(--panel); padding: 8px 6px 10px; box-shadow: 0 -2px 6px rgba(0,0,0,.4); }
   #buildbar h3 { font-size: 12px; margin: 0 0 6px 6px; opacity: .8; font-weight: normal; }
   #build-list { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; }
+  #build-list .bcard { touch-action: pan-x; }
   .bcard { flex: 0 0 76px; background: var(--panel-light); border-radius: 8px; padding: 6px 4px; text-align: center; cursor: pointer; border: 2px solid transparent; user-select: none; }
   .bcard.sel { border-color: var(--gold); background: #5a5a30; }
   .bcard.locked { opacity: .38; }
@@ -125,7 +143,10 @@
   </div>
 
   <div id="map-wrap">
-    <div id="grid"></div>
+    <div id="grid-wrap">
+      <div id="grid"></div>
+      <div id="walkers"></div>
+    </div>
     <div id="map-tip"></div>
     <div class="festival-banner" id="festival-banner">🎏 庙会进行中：集市收益 x2</div>
   </div>
@@ -182,6 +203,7 @@
 </div>
 
 <div id="toast"></div>
+<div id="drag-ghost"></div>
 
 <script>
 "use strict";
@@ -247,7 +269,18 @@ const BUILDINGS = {
   cloth:    { name:'布庄',  emoji:'🧵', cost:250, unlock:2, desc:'+30两/月' },
   stage:    { name:'戏台',  emoji:'🎭', cost:350, unlock:3, desc:'+8满意度基线，节庆收益+50%' },
   barracks: { name:'兵营',  emoji:'⚔️', cost:600, hidden:true, unique:true, desc:'每月+3兵力。怀擎天之志者，方见此楼。' },
+  road:     { name:'道路',  emoji:'', cost:10, unlock:0, walk:true, desc:'百姓沿路出行；商铺临路每月 +3 两' },
 };
+
+/* ---------- 建筑升级（Lv1/2/3 产出表） ---------- */
+const UPGRADEABLE = {
+  house:    [4, 6, 9],      // 人口上限/座
+  farm:     [8, 12, 17],    // 粮/月
+  market:   [12, 18, 26],   // 两/月
+  workshop: [25, 38, 55],   // 两/月
+};
+function cellLv(i) { return (S.lv && S.lv[i]) || 1; }
+function upgradeCost(t, lv) { return Math.floor(BUILDINGS[t].cost * lv * 1.2); }
 
 const LEVELS = [
   { name:'村落', pop:0 },
@@ -408,6 +441,25 @@ const EVENTS = [
       { label:'看广告组建更夫队', ad:true, effect:{sat:4}, desc:'满意度 +4，不花钱' },
       { label:'各家自防', effect:{silver:-30, sat:-8}, desc:'银两 -30，满意度 -8' },
     ]},
+  // 案件类：公堂断案（特殊结构，带线索推理）
+  { cat:'案件', w:3, title:'公堂疑案 · 布庄失窃', case:{
+      intro:'布庄夜里遭窃，柜台银钱不翼而飞。三名人犯带上公堂，等待青天大老爷明断。',
+      clues:'门锁完好无损，贼人是从后院翻入的；而后院那条小径，平日只有一个人会抄近路走。',
+      suspects:['布庄伙计阿福——案发当夜自称在家睡觉', '隔壁酒肆掌柜——案发当夜深夜仍在店中', '过路货郎——天黑前就已出镇'],
+      answer:1, reward:{silver:60, sat:6, prestige:4}, penalty:{sat:-6},
+    }},
+  { cat:'案件', w:3, title:'公堂疑案 · 市口斗殴', case:{
+      intro:'菜市口有人斗殴伤了人，两位当事人各执一词，都说对方先动的手。',
+      clues:'受伤的老丈伤在左臂外侧，是右手持棍者所为；堂上一看：醉汉右手缠着绷带举不起棍，书生手无缚鸡之力，屠户虎口有经年老茧、惯用右手。',
+      suspects:['白衣屠户——虎口老茧，惯用右手', '青衣书生——手无缚鸡之力', '红脸醉汉——右手缠着绷带'],
+      answer:0, reward:{silver:50, sat:6, prestige:4}, penalty:{sat:-6},
+    }},
+  { cat:'案件', w:3, title:'公堂疑案 · 米行掺沙', case:{
+      intro:'有百姓告米行卖掺沙的米，米行掌柜大喊冤枉，说是粮农卸货时就带了沙。',
+      clues:'验米发现：沙子掺在袋底，但袋口封线完好未动——说明掺沙发生在装袋之时，不是入仓之后；当日送粮的农夫，粮食是直接卸船装袋的。',
+      suspects:['米行掌柜——自称从不验货', '验收伙计——当日负责称重入仓', '送粮农夫——负责装袋卸船'],
+      answer:2, reward:{silver:60, sat:6, prestige:4}, penalty:{sat:-6},
+    }},
 ];
 
 /* ---------- 游戏状态 ---------- */
@@ -431,7 +483,7 @@ function newState() {
   cells[c(4,4)] = 'farm';
   cells[c(3,3)] = 'house';
   return {
-    cells, silver:150, grain:60, pop:8, sat:60,
+    cells, lv:{}, silver:150, grain:60, pop:8, sat:60,
     year:1, month:1, level:0, gameOver:false,
     townName:'青瓦镇',
     // 隐藏线路：从镇长到龙椅
@@ -462,31 +514,45 @@ function count(b){ let n=0; for(const c of S.cells) if(c===b) n++; return n; }
 function monthlyTick() {
   if (S.gameOver) return;
   const d = { silver:0, grain:0, pop:0 };
-  const houses = count('house');
-  const farms = count('farm');
-  const markets = count('market');
-  const workshops = count('workshop');
   const hasGranary = count('granary') > 0;
 
-  // 粮食产出与消耗（含协同）
+  // 等级产出 + 临路加成
   const syn = computeSynergies();
-  d.grain += farms * 8 + syn.grain;
+  let capFromHouses = 0, grainFromFarms = 0, marketIncome = 0, workshopIncome = 0, roadBonus = 0;
+  const commTypes = ['market','inn','teahouse','cloth','workshop','carpentry','dock'];
+  for (let i=0;i<S.cells.length;i++) {
+    const b = S.cells[i]; if (!b) continue;
+    const lv = cellLv(i);
+    if (b === 'house') capFromHouses += UPGRADEABLE.house[lv-1];
+    else if (b === 'farm') grainFromFarms += UPGRADEABLE.farm[lv-1];
+    else if (b === 'market') marketIncome += UPGRADEABLE.market[lv-1];
+    else if (b === 'workshop') workshopIncome += UPGRADEABLE.workshop[lv-1];
+    if (commTypes.includes(b)) {
+      const x=i%GRID_W, y=(i/GRID_W)|0;
+      for (const [dx,dy] of [[1,0],[-1,0],[0,1],[0,-1]]) {
+        const nx=x+dx, ny=y+dy;
+        if (nx<0||ny<0||nx>=GRID_W||ny>=GRID_H) continue;
+        if (S.cells[ny*GRID_W+nx]==='road') { roadBonus += 3; break; }
+      }
+    }
+  }
+
+  // 粮食产出与消耗（含协同）
+  d.grain += grainFromFarms + syn.grain;
   d.grain -= Math.ceil(S.pop * 0.5);
-  // 银两收入
-  let marketIncome = markets * 12;
   if (festivalMonths > 0) {
     let mult = 2;
     if (count('temple') > 0) mult = 3;      // 城隍庙：节庆收益更高
     if (count('stage') > 0) mult *= 1.5;    // 戏台：节庆收益+50%
     marketIncome = Math.round(marketIncome * mult);
   }
-  d.silver += marketIncome + syn.silver
-    + workshops*25 + count('teahouse')*4 + count('inn')*18
+  d.silver += marketIncome + syn.silver + workshopIncome
+    + count('teahouse')*4 + count('inn')*18
     + count('cloth')*30 + count('carpentry')*15 + count('dock')*50
-    + Math.floor(S.pop*0.2);
+    + roadBonus + Math.floor(S.pop*0.2);
 
   // 人口迁移：粮足且满意则迁入
-  const capacity = houses*4 + 2;
+  const capacity = capFromHouses + 2;
   if (d.grain >= 0 && S.sat >= 50 && S.pop < capacity) d.pop = Math.min(2, capacity - S.pop);
   if (S.sat < 30) d.pop = -1;
 
@@ -617,6 +683,7 @@ function triggerEvent() {
   for (const e of pool) { r -= e.w; if (r <= 0) { ev = e; break; } }
 
   const ov = document.getElementById('event-overlay');
+  if (ev.case) { renderCase(ev); return; }  // 断案走专用流程
   document.getElementById('ev-title').textContent = `【${ev.cat}】${ev.title}`;
   document.getElementById('ev-desc').textContent = ev.desc;
   const box = document.getElementById('ev-buttons');
@@ -661,8 +728,70 @@ function triggerEvent() {
   paused = true;
 }
 
-function applyChoice(ev, ch, doubled) {
-  if (ch.cost) {
+/* ---------- 公堂断案 ---------- */
+function renderCase(ev) {
+  const ov = document.getElementById('event-overlay');
+  document.getElementById('ev-title').textContent = `【断案】${ev.title}`;
+  document.getElementById('ev-desc').innerHTML = `${ev.case.intro}<br><br><b>线索</b>：${ev.case.clues}`;
+  const box = document.getElementById('ev-buttons');
+  box.innerHTML = '';
+  ev.case.suspects.forEach((s, i) => {
+    const b = document.createElement('button');
+    b.className = 'mbtn';
+    b.innerHTML = `⚖️ 判：${s}`;
+    b.onclick = () => solveCase(ev, i);
+    box.appendChild(b);
+  });
+  ov.classList.add('show');
+  paused = true;
+}
+
+function solveCase(ev, pick) {
+  const box = document.getElementById('ev-buttons');
+  box.innerHTML = '';
+  const descEl = document.getElementById('ev-desc');
+  const r = ev.case.reward;
+  if (pick === ev.case.answer) {
+    descEl.innerHTML = `明察秋毫！真相大白——正是<b>${ev.case.suspects[ev.case.answer]}</b>。堂下百姓纷纷称颂："青天大老爷！"<br><br><small>奖励：银两 +${r.silver}，满意度 +${r.sat}，声望 +${r.prestige}</small>`;
+    const apply = (m) => {
+      S.silver += r.silver * m;
+      S.sat = Math.min(100, S.sat + r.sat * m);
+      S.prestige = Math.min(100, (S.prestige||0) + r.prestige * m);
+    };
+    const done = (m, label) => {
+      box.innerHTML = '';
+      apply(m);
+      document.getElementById('event-overlay').classList.remove('show');
+      paused = false; lastTick = Date.now();
+      toast(`结案！${label}`, 'good');
+      updateUI(null); save();
+    };
+    const b1 = document.createElement('button');
+    b1.className = 'mbtn';
+    b1.innerHTML = `✅ 就这么判（银两+${r.silver}，满意度+${r.sat}，声望+${r.prestige}）`;
+    b1.onclick = () => done(1, '百姓称颂');
+    box.appendChild(b1);
+    const b2 = document.createElement('button');
+    b2.className = 'mbtn ad';
+    b2.innerHTML = `📺 看广告，张榜夸官（奖励 x2）`;
+    b2.onclick = () => AdBridge.showRewarded(() => done(2, '断案英明，全城传颂'));
+    box.appendChild(b2);
+  } else {
+    descEl.innerHTML = `堂下一片哗然——你判错了。真凶另有其人，是<b>${ev.case.suspects[ev.case.answer]}</b>。<br><br>（误判伤民：满意度 -${ev.case.penalty.sat}）`;
+    S.sat = Math.max(0, S.sat + ev.case.penalty.sat);
+    const b = document.createElement('button');
+    b.className = 'mbtn';
+    b.textContent = '退堂，自省……';
+    b.onclick = () => {
+      document.getElementById('event-overlay').classList.remove('show');
+      paused = false; lastTick = Date.now();
+      updateUI(null); save();
+    };
+    box.appendChild(b);
+  }
+}
+
+function applyChoice(ev, ch, doubled) {  if (ch.cost) {
     if (ch.cost.silver) S.silver -= ch.cost.silver;
     if (ch.cost.grain) S.grain -= ch.cost.grain;
   }
@@ -684,14 +813,66 @@ function applyChoice(ev, ch, doubled) {
   save();
 }
 
-/* ---------- 格子交互（建造 / 移动 / 拆除） ---------- */
+/* ---------- 格子交互（建造 / 移动 / 拆除 / 拖拽 / 升级） ---------- */
+function tryPlace(idx, key) {
+  const def = BUILDINGS[key];
+  if (def.unlock > S.level) { toast(`${LEVELS[def.unlock].name}解锁后才能建造`, 'bad'); return false; }
+  if (def.unique && count(key) > 0) { toast('该建筑只能建一座', 'bad'); return false; }
+  if (S.cells[idx]) { toast('这块地已经有建筑了', 'bad'); return false; }
+  if (S.silver < def.cost) { toast('银两不足！', 'bad'); return false; }
+  S.silver -= def.cost;
+  S.cells[idx] = key;
+  if (key !== 'road' && buildingSynergyDesc(key).length) toast(`建造了${def.name}（有协同效益，摆对位置更划算）`, 'good');
+  else toast(`建造了${def.name}`, 'good');
+  updateUI(null);
+  save();
+  return true;
+}
+
+function openBuildingInfo(idx) {
+  const t = S.cells[idx]; if (!t || t === 'road') return;
+  const def = BUILDINGS[t];
+  const lv = cellLv(idx);
+  let effTxt = def.desc;
+  if (UPGRADEABLE[t]) {
+    effTxt = `Lv${lv} 当前产出：${UPGRADEABLE[t][lv-1]}${t==='house'?'人口上限':t==='farm'?'粮/月':'两/月'}${lv<3 ? ` → Lv${lv+1} 可达 ${UPGRADEABLE[t][lv]}` : '（已满级）'}`;
+  }
+  const synTxt = buildingSynergyDesc(t).length ? `<br><small>协同：${buildingSynergyDesc(t).join('；')}</small>` : '';
+  const buttons = [];
+  if (UPGRADEABLE[t] && lv < 3) {
+    const cost = upgradeCost(t, lv);
+    buttons.push({ label:`⬆ 升级到 Lv${lv+1}（💰${cost}）`, fn: () => {
+      if (S.silver < cost) { toast('银两不足！', 'bad'); return; }
+      S.silver -= cost;
+      S.lv[idx] = lv + 1;
+      toast(`${def.name}升到 Lv${lv+1}！`, 'good');
+      closeInfo(); updateUI(null); save();
+    }});
+    buttons.push({ label:`📺 看广告，升级五折（💰${Math.floor(cost/2)}）`, ad:true, fn: () => {
+      AdBridge.showRewarded(() => {
+        const c2 = Math.floor(cost/2);
+        if (S.silver < c2) { toast('银两不足！', 'bad'); return; }
+        S.silver -= c2;
+        S.lv[idx] = lv + 1;
+        toast(`${def.name}升到 Lv${lv+1}！`, 'good');
+        closeInfo(); updateUI(null); save();
+      });
+    }});
+  }
+  buttons.push({ label:'关闭', fn: closeInfo });
+  showInfo(`${def.name}${UPGRADEABLE[t] ? ' · Lv' + lv : ''}`, `${effTxt}${synTxt}`, buttons);
+}
+
 function handleCell(idx) {
   const cellB = S.cells[idx];
   if (mode === 'demolish') {
     if (!cellB) { toast('这里没有建筑'); return; }
     if (cellB === 'yamen') { toast('衙门是全镇根基，不可拆除！', 'bad'); return; }
-    const refund = Math.floor(BUILDINGS[cellB].cost * 0.3);
+    const lv = cellLv(idx);
+    const invested = BUILDINGS[cellB].cost + (UPGRADEABLE[cellB] ? (lv-1) * upgradeCost(cellB, lv-1) : 0);
+    const refund = Math.floor(invested * 0.3);
     S.cells[idx] = null;
+    if (S.lv) delete S.lv[idx];
     S.silver += refund;
     toast(`拆除${BUILDINGS[cellB].name}，返还 💰${refund}`, 'good');
     updateUI(null); save();
@@ -702,41 +883,138 @@ function handleCell(idx) {
       if (!cellB) { toast('先点击要移动的建筑'); return; }
       if (cellB === 'yamen') { toast('衙门不可移动', 'bad'); return; }
       moveSrc = idx;
-      toast(`已选中${BUILDINGS[cellB].name}，点击空地放置（花费 💰10）`, 'good');
+      toast(`已选中${BUILDINGS[cellB].name}，点击空地放置（${cellB==='road'?'道路免费':'花费 💰10'}）`, 'good');
       renderGrid();
       return;
     }
     if (idx === moveSrc) { moveSrc = -1; renderGrid(); toast('取消移动'); return; }
     if (cellB) { toast('目标位置已有建筑', 'bad'); return; }
-    if (S.silver < 10) { toast('银两不足（移动需 10 两）', 'bad'); return; }
-    S.silver -= 10;
+    const cost = S.cells[moveSrc] === 'road' ? 0 : 10;
+    if (S.silver < cost) { toast(`银两不足（移动需 ${cost} 两）`, 'bad'); return; }
+    S.silver -= cost;
     S.cells[idx] = S.cells[moveSrc];
+    if (S.lv && S.lv[moveSrc]) { S.lv[idx] = S.lv[moveSrc]; delete S.lv[moveSrc]; }
     S.cells[moveSrc] = null;
     moveSrc = -1;
-    toast('搬迁完成', 'good');
+    toast(cost ? '搬迁完成（💰10）' : '道路已调整', 'good');
     updateUI(null); save();
     return;
   }
-  // build 模式
+  // build 模式：点建筑看详情/升级，点空地放置
   if (!selectedBuild) {
-    if (cellB) {
-      const synParts = buildingSynergyDesc(cellB);
-      toast(`${BUILDINGS[cellB].name}：${BUILDINGS[cellB].desc}${synParts.length ? ' ｜ 协同：' + synParts.join('；') : ''}`);
-    }
+    if (cellB) openBuildingInfo(idx);
     return;
   }
-  const def = BUILDINGS[selectedBuild];
-  if (def.unlock > S.level) { toast(`${LEVELS[def.unlock].name}解锁后才能建造`, 'bad'); return; }
-  if (def.unique && count(selectedBuild) > 0) { toast('该建筑只能建一座', 'bad'); return; }
-  if (S.cells[idx]) { toast('这块地已经有建筑了', 'bad'); return; }
-  if (S.silver < def.cost) { toast('银两不足！', 'bad'); return; }
-  S.silver -= def.cost;
-  S.cells[idx] = selectedBuild;
-  const synAfter = buildingSynergyDesc(selectedBuild).length;
-  toast(`建造了${def.name}${synAfter ? '（有协同效益，摆对位置更划算）' : ''}`, 'good');
-  updateUI(null);
-  save();
+  tryPlace(idx, selectedBuild);
 }
+
+/* ---------- 拖拽系统（建造栏拖出 + 地图上拖动建筑） ---------- */
+let drag = null;        // {type, fromIdx}
+let pending = null;     // {idx, x, y, type} —— 地图上的待定点击
+let pendingCard = null; // {key, x, y} —— 建造卡片的待定点击
+let dropHl = -1;
+
+function ghostFor(type) {
+  const def = BUILDINGS[type];
+  const g = document.getElementById('drag-ghost');
+  g.innerHTML = def.img ? `<img src="${def.img}" alt="${def.name}">` : `<span>${def.emoji || '⬛'}</span>`;
+  g.style.display = 'block';
+}
+function ghostMove(cx, cy) {
+  const g = document.getElementById('drag-ghost');
+  g.style.left = (cx + 8) + 'px';
+  g.style.top = (cy + 8) + 'px';
+}
+function ghostHide() { document.getElementById('drag-ghost').style.display = 'none'; }
+function cellFromPoint(cx, cy) {
+  const rect = document.getElementById('grid').getBoundingClientRect();
+  const col = Math.floor((cx - rect.left) / (rect.width / GRID_W));
+  const row = Math.floor((cy - rect.top) / (rect.height / GRID_H));
+  if (col < 0 || row < 0 || col >= GRID_W || row >= GRID_H) return -1;
+  return row * GRID_W + col;
+}
+function setDropHl(idx) {
+  const cells = document.querySelectorAll('#grid .cell');
+  cells.forEach((c, i) => c.classList.toggle('drop-ok', i === idx));
+}
+function beginDrag(type, fromIdx, cx, cy) {
+  drag = { type, fromIdx };
+  ghostFor(type); ghostMove(cx, cy);
+  if (fromIdx >= 0) { S.cells[fromIdx] = null; renderGrid(); } // 从地图上拿起
+}
+function abortDrag() {
+  if (!drag) return;
+  if (drag.fromIdx >= 0) { S.cells[drag.fromIdx] = drag.type; }
+  drag = null; ghostHide(); setDropHl(-1); renderGrid();
+}
+function finishDrag(cx, cy) {
+  const g = drag; drag = null;
+  ghostHide(); setDropHl(-1);
+  const idx = cellFromPoint(cx, cy);
+  if (g.fromIdx >= 0) {
+    if (idx >= 0 && idx !== g.fromIdx && !S.cells[idx]) {
+      const cost = g.type === 'road' ? 0 : 10;
+      if (S.silver < cost) { toast('银两不足（移动需10两）', 'bad'); S.cells[g.fromIdx] = g.type; renderGrid(); return; }
+      S.silver -= cost;
+      S.cells[idx] = g.type;
+      if (S.lv && S.lv[g.fromIdx]) { S.lv[idx] = S.lv[g.fromIdx]; delete S.lv[g.fromIdx]; }
+      toast(cost ? '搬迁完成（💰10）' : '道路已调整', 'good');
+    } else if (idx === g.fromIdx) {
+      S.cells[g.fromIdx] = g.type;
+    } else {
+      S.cells[g.fromIdx] = g.type;
+      toast('不能放这里，已放回原处', 'bad');
+    }
+    updateUI(null); save();
+  } else {
+    if (idx >= 0 && !S.cells[idx]) tryPlace(idx, g.type);
+    else if (idx >= 0) toast('这块地已有建筑', 'bad');
+    else toast('取消放置');
+    renderBuildBar(); renderGrid();
+  }
+}
+
+document.addEventListener('pointermove', (e) => {
+  // 建造卡片：按下后移动超阈值 → 拖出新建筑
+  if (!drag && pendingCard) {
+    if (Math.abs(e.clientX - pendingCard.x) + Math.abs(e.clientY - pendingCard.y) > 12) {
+      const key = pendingCard.key;
+      mode = 'build'; moveSrc = -1; selectedBuild = key;
+      document.getElementById('tool-move').classList.remove('on');
+      document.getElementById('tool-demolish').classList.remove('on');
+      document.getElementById('map-tip').style.display = 'none';
+      renderBuildBar();
+      beginDrag(key, -1, e.clientX, e.clientY);
+      pendingCard = null;
+      return;
+    }
+  }
+  // 地图上的建筑：按住移动 → 拖起（仅建造模式，避免与拆除/移动模式冲突）
+  if (!drag && pending && mode === 'build') {
+    if (Math.abs(e.clientX - pending.x) + Math.abs(e.clientY - pending.y) > 12) {
+      if (pending.type && pending.type !== 'yamen') {
+        beginDrag(pending.type, pending.idx, e.clientX, e.clientY);
+      }
+      pending = null;
+      return;
+    }
+  }
+  if (drag) {
+    ghostMove(e.clientX, e.clientY);
+    const idx = cellFromPoint(e.clientX, e.clientY);
+    setDropHl(idx >= 0 && !S.cells[idx] ? idx : -1);
+  }
+});
+document.addEventListener('pointerup', (e) => {
+  if (drag) { finishDrag(e.clientX, e.clientY); }
+  else if (pending) { handleCell(pending.idx); }
+  else if (pendingCard) { toggleCardSelect(pendingCard.key); }
+  pending = null; pendingCard = null;
+});
+document.addEventListener('pointercancel', () => {
+  pending = null; pendingCard = null;
+  if (drag) abortDrag();
+});
 
 /* ---------- UI ---------- */
 function renderGrid() {
@@ -745,11 +1023,11 @@ function renderGrid() {
   S.cells.forEach((b, i) => {
     const cell = document.createElement('div');
     let cls = 'cell';
-    if (mode === 'build' && selectedBuild && !b) cls += ' empty-hl';
+    if (b === 'road') cls += ' road';
     if (mode === 'move' && i === moveSrc) cls += ' move-src';
     if (mode === 'demolish' && b && b !== 'yamen') cls += ' demolish-hl';
     cell.className = cls;
-    if (b) {
+    if (b && b !== 'road') {
       if (BUILDINGS[b].img) {
         const img = document.createElement('img');
         img.src = BUILDINGS[b].img;
@@ -757,16 +1035,25 @@ function renderGrid() {
         cell.appendChild(img);
       } else {
         const em = document.createElement('span');
-        em.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;';
+        em.style.cssText = 'position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-size:26px;pointer-events:none;';
         em.textContent = BUILDINGS[b].emoji;
         cell.appendChild(em);
       }
       const tag = document.createElement('span');
       tag.className = 'lvl-tag';
-      tag.textContent = BUILDINGS[b].name;
+      tag.textContent = BUILDINGS[b].name + (UPGRADEABLE[b] && cellLv(i) > 1 ? ' Lv' + cellLv(i) : '');
       cell.appendChild(tag);
+      if (UPGRADEABLE[b]) {
+        const pips = document.createElement('span');
+        pips.className = 'lv-pips';
+        pips.textContent = '●'.repeat(cellLv(i));
+        cell.appendChild(pips);
+      }
     }
-    cell.onclick = () => handleCell(i);
+    cell.addEventListener('pointerdown', (e) => {
+      if (drag) return;
+      pending = { idx: i, x: e.clientX, y: e.clientY, type: S.cells[i] };
+    });
     g.appendChild(cell);
   });
 }
@@ -786,22 +1073,27 @@ function renderBuildBar() {
     const icon = def.img ? `<img src="${def.img}" alt="${def.name}">` : `<div style="font-size:26px;line-height:40px">${def.emoji}</div>`;
     card.innerHTML = `${icon}<div class="bname">${def.name}</div>` +
       (locked ? `<div class="block">🔒 ${LEVELS[def.unlock].name}</div>` : `<div class="bcost">💰${def.cost}</div>`);
-    card.onclick = () => {
-      if (locked) { toast(`${LEVELS[def.unlock].name}解锁后可用`, 'bad'); return; }
-      mode = 'build'; moveSrc = -1;
-      document.getElementById('tool-move').classList.remove('on');
-      document.getElementById('tool-demolish').classList.remove('on');
-      selectedBuild = selectedBuild === key ? null : key;
-      renderBuildBar(); renderGrid();
-      document.getElementById('map-tip').style.display = selectedBuild ? 'block' : 'none';
-      if (selectedBuild) {
-        const synParts = buildingSynergyDesc(key);
-        const synTxt = synParts.length ? ` ｜ 协同：${synParts.join('；')}` : '';
-        document.getElementById('map-tip').textContent = `点击空地建造【${def.name}】${synTxt}`;
-      }
-    };
+    card.addEventListener('pointerdown', (e) => {
+      if (locked) return;
+      pendingCard = { key, x: e.clientX, y: e.clientY };
+    });
     list.appendChild(card);
   });
+}
+
+function toggleCardSelect(key) {
+  const def = BUILDINGS[key];
+  mode = 'build'; moveSrc = -1;
+  document.getElementById('tool-move').classList.remove('on');
+  document.getElementById('tool-demolish').classList.remove('on');
+  selectedBuild = selectedBuild === key ? null : key;
+  renderBuildBar(); renderGrid();
+  document.getElementById('map-tip').style.display = selectedBuild ? 'block' : 'none';
+  if (selectedBuild) {
+    const synParts = buildingSynergyDesc(key);
+    const synTxt = synParts.length ? ` ｜ 协同：${synParts.join('；')}` : '';
+    document.getElementById('map-tip').textContent = `点按建造，或直接拖到地图上【${def.name}】${synTxt}`;
+  }
 }
 
 function updateUI(deltas) {
@@ -875,6 +1167,72 @@ function offlineReward() {
     } },
   ]);
 }
+
+/* ---------- 小人日常（Kairostyle 氛围层） ---------- */
+const walkers = [];
+const WALKER_EMOJIS = ['🧑‍🌾', '👨', '👩', '🧓', '🧒', '🧑‍🍳', '🧕', '👨‍💼', '🧑‍🔧'];
+function walkerTargetCount() { return Math.max(3, Math.min(12, Math.floor((S.pop || 8) / 5))); }
+function ensureWalkers() {
+  const layer = document.getElementById('walkers');
+  const want = walkerTargetCount();
+  while (walkers.length < want) {
+    const el = document.createElement('div');
+    el.className = 'walker';
+    el.textContent = WALKER_EMOJIS[(Math.random() * WALKER_EMOJIS.length) | 0];
+    layer.appendChild(el);
+    const w = { x: (Math.random() * GRID_W) | 0, y: (Math.random() * GRID_H) | 0, tx: -1, ty: -1, el, wait: 0 };
+    placeWalker(w);
+    walkers.push(w);
+  }
+  while (walkers.length > want) walkers.pop().el.remove();
+}
+function placeWalker(w) {
+  w.el.style.left = ((w.x + 0.5) / GRID_W * 100) + '%';
+  w.el.style.top = ((w.y + 0.5) / GRID_H * 100) + '%';
+}
+function pickWalkTarget(w) {
+  const cands = [];
+  for (let i = 0; i < S.cells.length; i++) {
+    const b = S.cells[i];
+    if (b && b !== 'yamen') cands.push(i);   // 往建筑或路上溜达
+  }
+  if (!cands.length) return;
+  const t = cands[(Math.random() * cands.length) | 0];
+  w.tx = t % GRID_W; w.ty = (t / GRID_W) | 0;
+}
+function stepWalkers() {
+  if (paused || S.gameOver || !S) return;
+  ensureWalkers();
+  for (const w of walkers) {
+    if (w.wait > 0) { w.wait--; continue; }
+    if (w.tx < 0) { pickWalkTarget(w); if (w.tx < 0) continue; }
+    if (w.x === w.tx && w.y === w.ty) {
+      const b = S.cells[w.ty * GRID_W + w.tx];
+      if (b && b !== 'road' && Math.random() < 0.55) {
+        w.el.style.opacity = '0';       // "进屋"了
+        w.wait = 2;
+        const nxt = WALKER_EMOJIS[(Math.random() * WALKER_EMOJIS.length) | 0];
+        setTimeout(() => { w.el.textContent = nxt; w.el.style.opacity = '1'; }, 1500);
+      }
+      w.tx = -1; w.ty = -1;
+      continue;
+    }
+    const dx = Math.sign(w.tx - w.x), dy = Math.sign(w.ty - w.y);
+    const opts = [];
+    if (dx) opts.push([w.x + dx, w.y]);
+    if (dy) opts.push([w.x, w.y + dy]);
+    let best = null, bestScore = -1;
+    for (const [nx, ny] of opts) {
+      if (nx < 0 || ny < 0 || nx >= GRID_W || ny >= GRID_H) continue;
+      const b = S.cells[ny * GRID_W + nx];
+      const score = (b === 'road' ? 2 : 0) + Math.random();  // 铺路后百姓爱走路
+      if (score > bestScore) { bestScore = score; best = [nx, ny]; }
+    }
+    if (best) { w.x = best[0]; w.y = best[1]; placeWalker(w); }
+    else { w.tx = -1; }
+  }
+}
+setInterval(stepWalkers, 900);
 
 /* ---------- 布局工具（移动/拆除/改名） ---------- */
 function setMode(m) {
@@ -1008,6 +1366,7 @@ function loop() {
 /* ---------- 启动 ---------- */
 function start(fresh) {
   S = fresh ? newState() : (load() || newState());
+  S.lv = S.lv || {};
   eventCountdown = 3 + Math.floor(Math.random()*3);
   updateUI(null);
 }
@@ -1023,7 +1382,7 @@ if (saved) {
   ]);
 } else {
   start(true);
-  showInfo('上任伊始 👨‍💼', `恭喜你就任青瓦镇镇长！<br><br>眼下的青瓦镇只有一座衙门、两块田和一户人家。你的任务：发展经济、安抚民心，把它建成繁华府城。<br><br><b>提示</b>：每月结算一次收支。满意度低于 20 民心会动荡，粮食见底会闹饥荒。慎重布局，集市建在民居旁边收益更高！`, [
+  showInfo('上任伊始 👨‍💼', `恭喜你就任${S.townName||'青瓦镇'}镇长！<br><br>眼下镇上只有一座衙门、两块田和一户人家。你的任务：发展经济、安抚民心，把它建成繁华府城。<br><br><b>玩法提示</b><br>· 把建筑卡<b>拖到地图上</b>即可建造，点已建建筑可升级<br>· 铺<b>道路</b>：百姓沿路出行，商铺临路增收<br>· 集市建在民居旁、粮仓挨着农田有协同加成<br>· 满意度低于 20 民心动荡，粮食见底闹饥荒`, [
     { label:'走马上任！', fn: () => { closeInfo(); save(); } },
   ]);
   save();
