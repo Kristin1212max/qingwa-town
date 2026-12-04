@@ -47,7 +47,8 @@
   #bldgs { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
   .bldg { position: absolute; pointer-events: none; }
   .bldg img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 2px rgba(0,0,0,.32)); transition: filter .6s ease; }
-  .bldg .lv-tag { position: absolute; bottom: 0; right: 0; font-size: 9px; background: rgba(0,0,0,.55); padding: 0 3px; border-radius: 3px; color: #ffe; pointer-events: none; white-space: nowrap; }
+  .bldg .lv-tag { position: absolute; bottom: 0; right: 0; font-size: 9px; background: rgba(0,0,0,.55); padding: 0 3px; border-radius: 3px; color: #ffe; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity .2s; }
+  #bldgs.show-labels .bldg .lv-tag { opacity: 1; }
   .bldg .lv-pips { position: absolute; bottom: 0; left: 0; font-size: 9px; color: var(--gold); pointer-events: none; text-shadow: 0 1px 1px #000; }
   .bldg .snowcap { position: absolute; left: 12%; right: 12%; top: 2%; height: 16%; background: rgba(248,250,255,.92); border-radius: 40% 40% 20% 20%; pointer-events: none; display: none; }
   body.season-winter .bldg .snowcap { display: block; }
@@ -935,7 +936,7 @@ const SEASONS = [
   { key:'spring', name:'春', months:[3,4,5],   desc:'东风解冻，草木萌发。农田得墒，茶山采新。', grass:['#5c8044','#628a48','#547a3c','#6b9450','#4f7338'], deco:'flower' },
   { key:'summer', name:'夏', months:[6,7,8],   desc:'骄阳似火，蝉鸣不休。荷塘风荷最盛，渔获亦丰。', grass:['#3f6630','#456e34','#39602c','#4a7639','#34592a'], deco:'firefly' },
   { key:'autumn', name:'秋', months:[9,10,11], desc:'天高气爽，稻谷垂金。桂子飘香，最宜登高。', grass:['#7a7a3c','#86823f','#6e7034','#918a48','#646630'], deco:'leaf' },
-  { key:'winter', name:'冬', months:[12,1,2],  desc:'朔风凛冽，万物收藏。农田休耕，全赖存粮度日。', grass:['#8a8a86','#96968f','#7e7e7a','#a0a09a','#747470'], deco:'snow' },
+  { key:'winter', name:'冬', months:[12,1,2],  desc:'朔风凛冽，万物收藏。农田休耕，全赖存粮度日。', grass:['#6f7a6a','#78836f','#66715f','#7f8a76','#5e6858'], deco:'snow' },
 ];
 function currentSeason() {
   const m = S.month;
@@ -1238,7 +1239,7 @@ function newState() {
   return {
     cells, lv:{}, silver:150, grain:60, pop:8, sat:60,
     goods:{}, tax:3,
-    year:1, month:1, level:0, gameOver:false,
+    year:1, month:3, level:0, gameOver:false,
     townName:'青瓦镇',
     // 隐藏线路：从镇长到龙椅
     prestige:0,   // 声望 👑
@@ -1988,6 +1989,12 @@ function drawTerrain() {
         ctx.fillStyle = '#93805a'; ctx.fillRect(cx*16+7, cy*16+6, 2, 1);
         ctx.fillStyle = '#d8c49a'; ctx.fillRect(cx*16+10, cy*16+11, 1, 1);
       }
+    } else if (season.key === 'winter') {
+      // 冬季：薄霜覆盖（不是灰白，是淡淡一层白）
+      if (prand(cx + 3, cy + 7) > 0.55) {
+        ctx.fillStyle = 'rgba(226,236,246,.42)';
+        ctx.fillRect(cx*16 + ((prand(cx+9,cy)*10|0)+2), cy*16 + ((prand(cx,cy+11)*10|0)+2), 4, 2);
+      }
     } else if (!b) {
       // 空地装饰：灌木 / 草丛 / 野花 / 石块
       const roll = prand(cx + 11, cy + 17);
@@ -2011,9 +2018,9 @@ function drawTerrain() {
     }
   }
   // 四周柔光压暗（径向渐晕，取代硬边框）
-  const vg = ctx.createRadialGradient(CW/2, CH/2, Math.min(CW,CH)*0.42, CW/2, CH/2, Math.max(CW,CH)*0.72);
+  const vg = ctx.createRadialGradient(CW/2, CH/2, Math.min(CW,CH)*0.55, CW/2, CH/2, Math.max(CW,CH)*0.78);
   vg.addColorStop(0, 'rgba(0,0,0,0)');
-  vg.addColorStop(1, 'rgba(20,28,14,.34)');
+  vg.addColorStop(1, 'rgba(20,28,14,.18)');
   ctx.fillStyle = vg;
   ctx.fillRect(0, 0, CW, CH);
 }
@@ -2073,6 +2080,7 @@ function renderGrid() {
     tag.className = 'lvl-tag';
     tag.textContent = def.name + (UPGRADEABLE[b] && cellLv(i) > 1 ? ' Lv' + cellLv(i) : '');
     el.appendChild(tag);
+    el.dataset.idx = i;
     if (UPGRADEABLE[b] && cellLv(i) > 1) {
       const pips = document.createElement('span');
       pips.className = 'lv-pips';
@@ -2083,6 +2091,9 @@ function renderGrid() {
   }
   drawTerrain();
   updateSeasonPanels();
+  // 选中建筑时显示标签（平时隐藏，保持画面干净）
+  const bl2 = document.getElementById('bldgs');
+  if (bl2) bl2.classList.toggle('show-labels', !!(selectedBuild || moveSrc >= 0));
 }
 
 /* ---------- 季节样式类 ---------- */
@@ -2279,25 +2290,6 @@ function initSideTabs() {
       toast(`税率调整为「${t.name}」`, 'good');
     });
   }
-}
-
-function renderBuildBar() {
-  const list = document.getElementById('build-list');
-  list.innerHTML = '';
-  Object.entries(BUILDINGS).forEach(([key, def]) => {
-    if (def.hidden && !barracksAvailable() && count('barracks') === 0) return; // 隐藏建筑
-    const card = document.createElement('div');
-    const locked = def.unlock > S.level;
-    card.className = 'bcard' + (locked ? ' locked' : '') + (selectedBuild === key ? ' sel' : '');
-    const icon = def.img ? `<img src="${def.img}" alt="${def.name}">` : `<div style="font-size:26px;line-height:40px">${def.emoji}</div>`;
-    card.innerHTML = `${icon}<div class="bname">${def.name}</div>` +
-      (locked ? `<div class="block">🔒 ${LEVELS[def.unlock].name}</div>` : `<div class="bcost">💰${def.cost}</div>`);
-    card.addEventListener('pointerdown', (e) => {
-      if (locked) return;
-      pendingCard = { key, x: e.clientX, y: e.clientY };
-    });
-    list.appendChild(card);
-  });
 }
 
 function toggleCardSelect(key) {
@@ -2771,7 +2763,7 @@ if (saved) {
   ]);
 } else {
   start(true);
-  showInfo('上任伊始 👨‍💼', `恭喜你就任${S.townName||'青瓦镇'}镇长！<br><br>青瓦镇不过一条主街、几亩薄田。你的任务：拓路引流、兴业造产，把它建成繁华府城。<br><br><b>三条新规矩</b><br>· <b>先铺路才能建</b>——道路四周一格内方可营建，路面就是你的规划线<br>· <b>成链才生财</b>——农田出粮、磨坊出粉、酒肆收银，断了一环整条线都停<br>· <b>税率你自定</b>——右侧【税率】滑杆可调七档，重税伤民心，轻税亏国库<br><br>满意度低于 20 民心动荡，粮食见底闹饥荒，冬季农田休耕全靠存粮度日`, [
+  showInfo('上任伊始 👨‍💼', `恭喜你就任${S.townName||'青瓦镇'}镇长！<br><br>青瓦镇不过一条主街、几亩薄田。你的任务：拓路引流、兴业造产，把它建成繁华府城。<br><br><b>三条新规矩</b><br>· <b>先铺路才能建</b>——道路四周一格内方可营建，路面就是你的规划线<br>· <b>成链才生财</b>——农田出粮、磨坊出粉、酒肆收银，断了一环整条线都停<br>· <b>税率你自定</b>——右侧【税率】滑杆可调七档，重税伤民心，轻税亏国库<br><br><br>眼下正是<b>暮春三月</b>，田里有墒，正是开工的时候。满意度低于 20 民心动荡，粮食见底闹饥荒，入冬后农田休耕，全靠存粮度日`, [
     { label:'走马上任！', fn: () => { closeInfo(); save(); } },
   ]);
   save();
