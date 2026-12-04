@@ -47,8 +47,8 @@
   #bldgs { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
   .bldg { position: absolute; pointer-events: none; }
   .bldg img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; filter: drop-shadow(0 3px 2px rgba(0,0,0,.32)); transition: filter .6s ease; }
-  .bldg .lv-tag { position: absolute; bottom: 0; right: 0; font-size: 9px; background: rgba(0,0,0,.55); padding: 0 3px; border-radius: 3px; color: #ffe; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity .2s; }
-  #bldgs.show-labels .bldg .lv-tag { opacity: 1; }
+  .bldg .lvl-tag { position: absolute; bottom: 0; right: 0; font-size: 9px; background: rgba(0,0,0,.55); padding: 0 3px; border-radius: 3px; color: #ffe; pointer-events: none; white-space: nowrap; opacity: 0; transition: opacity .2s; }
+  #bldgs.show-labels .bldg .lvl-tag { opacity: 1; }
   .bldg .lv-pips { position: absolute; bottom: 0; left: 0; font-size: 9px; color: var(--gold); pointer-events: none; text-shadow: 0 1px 1px #000; }
   .bldg .snowcap { position: absolute; left: 12%; right: 12%; top: 2%; height: 16%; background: rgba(248,250,255,.92); border-radius: 40% 40% 20% 20%; pointer-events: none; display: none; }
   body.season-winter .bldg .snowcap { display: block; }
@@ -407,7 +407,7 @@ const BUILDINGS = {
   /* ===== 民生 ===== */
   well:     { name:'水井',  cat:'民生', img:'assets/well.png', emoji:'⛲', cost:30,  unlock:0, desc:'+5满意度，防火减损' },
   yamen:    { name:'衙门',  cat:'民生', img:'assets/yamen.png', emoji:'🏛️', cost:120, unlock:0, unique:true, desc:'镇治根基，事件处理力+' },
-  granary:  { name:'粮仓',  cat:'民生', img:'assets/granary.png', emoji:'🏗️', cost:100, unlock:1, desc:'粮食上限+60，抗灾减损' },
+  granary:  { name:'粮仓',  cat:'民生', img:'assets/granary.png', emoji:'🏗️', cost:100, unlock:1, desc:'粮食上限+60（可建多座），抗灾减损' },
   clinic:   { name:'义庄',  cat:'民生', emoji:'🏥', cost:180, unlock:2, desc:'疫病灾害减半' },
   academy:  { name:'书院',  cat:'民生', emoji:'📚', cost:300, unlock:2, sz:[2,2], desc:'+15满意度，科举机遇' },
   temple:   { name:'城隍庙',cat:'民生', emoji:'⛩️', cost:400, unlock:3, sz:[2,2], desc:'节庆收益翻倍' },
@@ -949,10 +949,8 @@ function bldgSize(key) {
   const d = BUILDINGS[key];
   return (d && d.sz) ? d.sz : [1,1];
 }
-/* 该建筑占据的所有格索引（含锚点左上角） */
-function footprint(idx) {
-  const key = S.cells[idx];
-  if (!key) return [];
+/* 该建筑占据的所有格索引（含锚点左上角）——通用版，可指定 cells 容器 */
+function footprintOf(cells, idx, key) {
   const [w,h] = bldgSize(key);
   const x = idx % GRID_W, y = (idx/GRID_W)|0;
   const out = [];
@@ -962,6 +960,11 @@ function footprint(idx) {
     out.push(ny*GRID_W+nx);
   }
   return out;
+}
+function footprint(idx) {
+  const key = S.cells[idx];
+  if (!key) return [];
+  return footprintOf(S.cells, idx, key);
 }
 /* 格子是否被某建筑占用（含多格建筑的非锚点格） */
 function cellOwner(idx) {
@@ -991,14 +994,48 @@ function canPlaceAt(idx, key) {
 /* ---------- 道路可达性（核心化：铺路解锁周边建造权） ---------- */
 /* 道路覆盖半径（切比雪夫）：道路格本身 + 周围 N 格外可建造 */
 const ROAD_REACH = 1;
-function isReachable(idx) {
+/* 通用版：给定 cells 容器判断某格是否在路网覆盖内（存档自愈用） */
+function cellsReach(cells, idx) {
   const x = idx % GRID_W, y = (idx/GRID_W)|0;
-  for (let i=0; i<S.cells.length; i++) {
-    if (S.cells[i] !== 'road') continue;
+  for (let i=0; i<cells.length; i++) {
+    if (cells[i] !== 'road') continue;
     const ax = i % GRID_W, ay = (i/GRID_W)|0;
     if (Math.abs(ax-x) <= ROAD_REACH && Math.abs(ay-y) <= ROAD_REACH) return true;
   }
   return false;
+}
+function isReachable(idx) { return cellsReach(S.cells, idx); }
+
+/* ---------- 布局自愈 ---------- */
+/* 把「完全不通路」的建筑挪到最近的贴路空位。
+ * 只动那些占着地却用不了的建筑（多格建筑按整块占地判断），不碰玩家的正常布局。 */
+function repairOrphanBuildings(cells, lvMap) {
+  let fixed = 0;
+  for (let i=0; i<cells.length; i++) {
+    const key = cells[i];
+    if (!key || key === 'road') continue;
+    const fp = footprintOf(cells, i, key);
+    if (fp.some(c => cellsReach(cells, c))) continue;   // 任一格贴路即算正常
+    cells[i] = null;                                    // 暂时腾出锚点
+    let best = -1, bestD = 1e9;
+    for (let j=0; j<cells.length; j++) {
+      if (cells[j]) continue;
+      const nfp = footprintOf(cells, j, key);
+      if (nfp.length !== fp.length) continue;            // 会越界
+      if (nfp.some(c => cells[c])) continue;             // 目标被占
+      if (!nfp.some(c => cellsReach(cells, c))) continue; // 目标仍不通路
+      const d = Math.abs((j%GRID_W) - (i%GRID_W)) + Math.abs(((j/GRID_W)|0) - ((i/GRID_W)|0));
+      if (d < bestD) { bestD = d; best = j; }
+    }
+    if (best >= 0) {
+      cells[best] = key;
+      if (lvMap && lvMap[i] !== undefined) { lvMap[best] = lvMap[i]; delete lvMap[i]; }
+      fixed++;
+    } else {
+      cells[i] = key;                                   // 找不到位置就原样保留
+    }
+  }
+  return fixed;
 }
 /* 道路总长（影响客流） */
 function roadCount() { return count('road'); }
@@ -1102,6 +1139,12 @@ function runIndustryChain(season) {
     if (!k || k === 'road') continue;
     const d = BUILDINGS[k];
     if (!d || !d.raw) continue;
+    if (k === 'farm') {
+      // 农田的粮食由 monthlyTick 统一结算（田产 → 口粮池 → 超出储备的余粮拨入商品层）。
+      // 此处若再产一次，一份粮食会被算两遍；休耕提示仍要保留
+      if (seasonalRawMult(k, season) <= 0) report.idle.push({ key:k, reason:'当季休耕' });
+      continue;
+    }
     const mult = seasonalRawMult(k, season);
     if (mult <= 0) { report.idle.push({ key:k, reason:'当季休耕' }); continue; }
     for (const g in d.raw) {
@@ -1221,23 +1264,46 @@ let lastTick = Date.now();
 let festivalMonths = 0;
 let eventCountdown = 3 + Math.floor(Math.random()*3);
 
-function newState() {
+/* ---------- 初始布局 ---------- */
+/* 布局铁律（v0.7.2 修正）：
+ *   ① 主街必须横贯全宽且连续无断点——断一格就把路网切成两半，大片地界直接失去建造权
+ *   ② 所有初始建筑至少一格贴路——建筑悬空等于开局给玩家一个用不了的地基
+ *   ③ 初始只给 2 座农田——给 3 座会让粮食开局即顶格 60 上限，玩家误判"盖农田没用"
+ * 两条约由 test/layout.test.js 守护 */
+function initialCells() {
   const cells = new Array(GRID_W*GRID_H).fill(null);
-  // 初始布局：中心衙门 + 2农田 + 1民居
   const c = (x,y)=>y*GRID_W+x;
-  // 开局：一条横贯的主街 + 两侧民居农田（道路解锁建造权）
+  for (let x=0; x<GRID_W; x++) cells[c(x,4)] = 'road';   // 主街：横贯全宽
+  // 北岸：民居—农田—衙门—民居—农田（衙门正临主街）
+  cells[c(1,3)]='house'; cells[c(2,3)]='farm'; cells[c(3,3)]='yamen';
+  cells[c(5,3)]='house';  cells[c(6,3)]='farm';
+  // 南岸：民居—水井—集市，与衙门隔街相望
+  cells[c(1,5)]='house';  cells[c(2,5)]='well'; cells[c(3,5)]='market';
+  return cells;
+}
+/* v0.7.0/0.7.1 发布过的初始布局（路网断裂 + 衙门悬空）——用于存档识别与整档替换 */
+function legacyInitCells() {
+  const cells = new Array(GRID_W*GRID_H).fill(null);
+  const c = (x,y)=>y*GRID_W+x;
   for (let x=1; x<=8; x++) cells[c(x,4)] = 'road';
   cells[c(2,4)] = null;
   cells[c(5,4)] = null;
-  cells[c(3,3)] = 'farm';
-  cells[c(6,3)] = 'farm';
-  cells[c(2,3)] = 'house';
-  cells[c(7,3)] = 'house';
-  cells[c(4,2)] = 'yamen';
-  cells[c(4,5)] = 'market';
-  cells[c(3,5)] = 'well';
+  cells[c(3,3)]='farm'; cells[c(6,3)]='farm';
+  cells[c(2,3)]='house'; cells[c(7,3)]='house';
+  cells[c(4,2)]='yamen'; cells[c(4,5)]='market'; cells[c(3,5)]='well';
+  return cells;
+}
+function sameLayout(a, b) {
+  if (!a || !b || a.length !== b.length) return false;
+  for (let i=0;i<a.length;i++) if ((a[i]||null) !== (b[i]||null)) return false;
+  return true;
+}
+
+function newState() {
+  const cells = initialCells();
+  const c = (x,y)=>y*GRID_W+x;
   return {
-    cells, lv:{}, silver:150, grain:60, pop:8, sat:60,
+    cells, lv:{}, silver:150, grain:40, pop:8, sat:60,
     goods:{}, tax:3,
     year:1, month:3, level:0, gameOver:false,
     townName:'青瓦镇',
@@ -1281,6 +1347,25 @@ function load() {
     if (!st.cells.some(c => c === 'road')) {
       for (let x=2; x<=7; x++) st.cells[4*GRID_W+x] = 'road';
     }
+    // v0.7.2 布局自愈：
+    //   ① 存档仍等于旧版初始布局（玩家没动过）→ 整档换成修正版，主街连通、衙门临街
+    //   ② 玩家动过布局 → 只把「完全不通路」的孤零建筑挪到贴路空位，其余原样保留
+    if (sameLayout(st.cells, legacyInitCells())) {
+      // 整档替换：按「同类型建筑」把升级等级一并迁到新布局，玩家升过的级不丢
+      const oldCells = st.cells, oldLv = st.lv || {};
+      const nc = initialCells(), nl = {};
+      for (let i=0;i<oldCells.length;i++) {
+        if (!oldCells[i] || oldLv[i] === undefined) continue;
+        for (let j=0;j<nc.length;j++) {
+          if (nc[j] === oldCells[i] && nl[j] === undefined) { nl[j] = oldLv[i]; break; }
+        }
+      }
+      st.cells = nc;
+      st.lv = nl;
+      st.layoutFixed = 'init';
+    } else if (repairOrphanBuildings(st.cells, st.lv) > 0) {
+      st.layoutFixed = 'orphan';
+    }
     return st;
   } catch(e){ return null; }
 }
@@ -1291,7 +1376,6 @@ function count(b){ let n=0; for(const c of S.cells) if(c===b) n++; return n; }
 function monthlyTick() {
   if (S.gameOver) return;
   const d = { silver:0, grain:0, pop:0 };
-  const hasGranary = count('granary') > 0;
   const season = currentSeason();
 
   // 等级产出 + 临路加成
@@ -1319,9 +1403,39 @@ function monthlyTick() {
     }
   }
 
-  // 粮食产出与消耗（含协同）—— 冬季休耕已由产业链层处理，此处保留基础口粮
-  d.grain += grainFromFarms + syn.grain;
-  d.grain -= Math.ceil(S.pop * 0.5);
+  /* ============ 粮食三段式：田产 → 扣口粮 → 余粮拨入商品层 ============
+   * 一份粮食只能算一次（历史上田产被算了双份）。
+   * ① 田产：农田按季节系数结算（冬 0 / 春 1.1 / 夏 1.2 / 秋 1.4），协同一并计入
+   * ② 口粮：居民按 人口×0.5/月 从口粮池扣除
+   * ③ 流通：超出「两个月口粮」储备的余粮才拨进商品层，供磨坊/酒坊/集市/酒楼取用
+   *    —— 粮仓越多，口粮池上限越高，能拨去流通的余粮越多；镇子一紧张，产业链自然断料
+   */
+  const farmYield = grainFromFarms * seasonalRawMult('farm', season);
+  const grainEat = Math.ceil(S.pop * 0.5);
+  d.grain = farmYield + syn.grain - grainEat;   // 本月粮食净变化（供 UI 与迁入判定）
+
+  // ① + ② 应用到口粮池（上限 = 60 + 粮仓×60，可建多座粮仓）
+  const grainCap = 60 + count('granary') * 60;
+  const grainBefore = S.grain;
+  S.grain = Math.min(grainBefore + d.grain, grainCap);
+  const grainLost = (grainBefore + d.grain) - S.grain;
+  if (grainLost > 0.5 && (!S.grainWarn || Date.now() - S.grainWarn > 30000)) {
+    S.grainWarn = Date.now();
+    toast(`粮仓已满，${Math.round(grainLost)} 粮白白溢出（可建粮仓扩容）`, 'bad');
+  }
+
+  // ③ 余粮拨入商品层（口粮池留足两个月储备，其余才拿去流通）
+  const grainReserve = grainEat * 2;
+  const grainSurplus = S.grain - grainReserve;
+  if (grainSurplus > 0) {
+    if (!S.goods) S.goods = {};
+    const room = goodsCap() - (S.goods.grain || 0);
+    const moved = Math.min(grainSurplus, room);
+    if (moved > 0) {
+      S.grain -= moved;
+      S.goods.grain = (S.goods.grain || 0) + moved;
+    }
+  }
 
   // 产业链结算（原料→加工→流通→消费）—— 建筑等级影响产量
   const chain = runIndustryChain(season);
@@ -1353,7 +1467,6 @@ function monthlyTick() {
 
   // 应用
   S.silver += d.silver;
-  S.grain = Math.min(S.grain + d.grain, hasGranary ? 120 : 60);
   S.pop = Math.max(0, Math.min(S.pop + d.pop, capacity));
 
   // 断粮饥荒
