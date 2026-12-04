@@ -2164,6 +2164,7 @@ function renderTaxPanel() {
   document.getElementById('tax-val').textContent = t.name + '税';
   document.getElementById('tax-note').textContent = t.note;
   const traffic = trafficIndex();
+  const sc = sceneBonus();
   const base = 100;
   const after = Math.round(base * t.mul * traffic);
   document.getElementById('tax-flow').innerHTML =
